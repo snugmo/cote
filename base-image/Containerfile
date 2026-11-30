@@ -20,7 +20,7 @@ ARG UV_VERSION=0.13.10
 ARG GH_VERSION=2.106.0
 ARG KUBECTL_LINSTOR_VERSION=0.3.2
 ARG MARKSMAN_VERSION=2026-02-08
-ARG HELM_LS_VERSION=0.5.4
+ARG HELM_LS_VERSION=0.5.5
 ARG TOFU_LS_VERSION=0.5.3
 ARG PROTOLS_VERSION=0.7.4
 ARG HERDR_VERSION=0.9.5
@@ -444,13 +444,13 @@ COPY --from=marksman-download /download/marksman /usr/local/bin/marksman
 FROM scratch AS helm-ls-download-amd64
 ARG TARGETARCH
 ARG HELM_LS_VERSION
-ADD --checksum=sha256:5d857ba25c461d3218bb98d9e98cb61bc948bfa92b124667d7e6ed695fe2da5f --chmod=0755 \
+ADD --checksum=sha256:b99a078b0dcc8b63aac5b4cc6c34248bee6c66933cfa7e2fc2ed98f5a667a0e4 --chmod=0755 \
     https://github.com/mrjosh/helm-ls/releases/download/v${HELM_LS_VERSION}/helm_ls_linux_amd64 /download/helm-ls
 
 FROM scratch AS helm-ls-download-arm64
 ARG TARGETARCH
 ARG HELM_LS_VERSION
-ADD --checksum=sha256:565d4a298d15e69a1bc7275a7fcf287d364668e53fdf09110d76aac5c820f78c --chmod=0755 \
+ADD --checksum=sha256:655471f1850a4b7532edea948dc73f08476362a4c826b549b8e70e6d7b9ed0ea --chmod=0755 \
     https://github.com/mrjosh/helm-ls/releases/download/v${HELM_LS_VERSION}/helm_ls_linux_arm64 /download/helm-ls
 
 # hadolint ignore=DL3006
