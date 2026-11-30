@@ -34,7 +34,7 @@ It provides the shell, tools, and context your agents need to work.
 | **[Crush CLI](https://github.com/charmbracelet/crush)**            | 0.104.0         | GitHub release, cosign verified                           |
 | **[uv](https://github.com/astral-sh/uv)**                          | 0.13.10         | GitHub release                                            |
 | **[cosign](https://github.com/sigstore/cosign)**                   | 3.1.6           | OCI image                                                 |
-| **[SimpleX Chat CLI](https://simplex.chat/docs/cli.html)**         | 7.1.4           | GitHub release (SHA-256 in release notes)                 |
+| **[SimpleX Chat CLI](https://simplex.chat/docs/cli.html)**         | 7.1.5           | GitHub release (SHA-256 in release notes)                 |
 | **[nono](https://github.com/nolabs-ai/nono)**                      | 0.82.0          | GitHub release (SHA-256SUMS.txt)                          |
 | **[Lola](https://docs.getlola.dev)**                               | latest          | PyPI (`lola-ai`)                                          |
 
