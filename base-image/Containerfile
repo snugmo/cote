@@ -25,7 +25,7 @@ ARG TOFU_LS_VERSION=0.5.3
 ARG PROTOLS_VERSION=0.7.4
 ARG HERDR_VERSION=0.9.5
 ARG AST_GREP_VERSION=0.51.3
-ARG SHFMT_VERSION=3.14.1
+ARG SHFMT_VERSION=3.15.0
 ARG KUBECONFORM_VERSION=0.8.0
 ARG SIMPLEX_CHAT_VERSION=7.1.5
 ARG NONO_VERSION=0.82.0
@@ -560,13 +560,13 @@ RUN mkdir -p /tmp/ast-grep && \
 FROM scratch AS shfmt-download-amd64
 ARG TARGETARCH
 ARG SHFMT_VERSION
-ADD --checksum=sha256:76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf --chmod=0755 \
+ADD --checksum=sha256:f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41 --chmod=0755 \
     https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64 /download/shfmt
 
 FROM scratch AS shfmt-download-arm64
 ARG TARGETARCH
 ARG SHFMT_VERSION
-ADD --checksum=sha256:5f2db09dae91fca848f7adbdd014632e921a383863a2ad7e0450ad3aba0c6489 --chmod=0755 \
+ADD --checksum=sha256:80d76b688845a088c186a33842ab92678de473535e8c4a52a8777d0c69bd435a --chmod=0755 \
     https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_arm64 /download/shfmt
 
 # hadolint ignore=DL3006
