@@ -101,7 +101,19 @@ RUN mkdir -p /etc/yum.repos.d && \
         kustomize helm kubernetes1.36-client awscli2 opentofu \
         # Misc extras
         foot-terminfo kitty-terminfo \
-    && dnf clean all
+    && dnf clean all \
+    # Keep /run and /tmp empty in the image: systemd's %post scriptlet runs
+    # `systemd-tmpfiles --create`, materializing every /usr/lib/tmpfiles.d
+    # entry -- empty runtime dirs in /run plus the X11 socket dirs in /tmp
+    # (.X11-unix and friends, from x11.conf) -- and dnf5 creates /run/dnf for
+    # its rpm transaction lock. Both are pure runtime state: wipe them in this
+    # same layer so they never enter it; anything that needs them (dnf's lock,
+    # X11 clients, the quadlet tmpfs mounts) recreates them on demand. The
+    # `|| true` tolerates /run/secrets and /run/.containerenv, which
+    # buildah/podman bind-mount into the build container -- those are
+    # build-time mounts, never image contents (verified via raw rootfs
+    # inspection of a published image).
+    && { rm -rf /run/* /run/.[!.]* /tmp/* /tmp/.[!.]* || true; }
 
 # Fedora 45 ships dnf5: the adoptium repo definition lands in
 # /usr/share/dnf5/repos.d and fedora-third-party enables it through
@@ -120,7 +132,10 @@ RUN dnf install --setopt=install_weak_deps=false --nodocs --setopt=tsflags=nodoc
         maven \
         temurin-21-jdk \
         temurin-25-jdk \
-    && dnf clean all
+    && dnf clean all \
+    # Same /run and /tmp wipe as the base dnf layer above -- this
+    # transaction recreates /run/dnf (dnf5's rpm lock dir).
+    && { rm -rf /run/* /run/.[!.]* /tmp/* /tmp/.[!.]* || true; }
 
 # Java env
 ENV JAVA_HOME=/usr/lib/jvm/java-25-temurin-jdk \
