@@ -65,12 +65,17 @@ Volume=/var/tmp
 # (and out of the named volumes), and /run/user/1000 plus the matching
 # XDG_RUNTIME_DIR env give anything that expects a proper XDG runtime
 # dir (dbus, agents, socket-hungry tools) one.
-# :U chowns each mount to the container user (1000:1000, mode 1777) so it
-# is actually writable -- a plain --tmpfs would be root-owned.
-Tmpfs=/run:U
-Tmpfs=/run/user/1000:U
-# /tmp additionally gets mode=1777 (sticky bit set) to match the host /tmp.
-Tmpfs=/tmp:U,mode=1777
+# notmpcopyup stops podman copying files out of the image into the tmpfs
+# before the mount, so each mount cleanly shadows its parent directory.
+# Every mount is size-capped and nosuid,nodev (plus noexec on the /run
+# mounts). Only /run/user/1000 keeps :U -- chowned to the container user
+# (1000:1000) and private at mode=0700 for agent sockets; /tmp stays
+# world-writable with the sticky-bit mode=1777 that matches the host /tmp,
+# and /run stays root-owned at mode=755.
+Tmpfs=/tmp:notmpcopyup,rw,mode=1777,size=1g,nosuid,nodev
+
+Tmpfs=/run:notmpcopyup,rw,size=64m,mode=755,nosuid,nodev,noexec
+Tmpfs=/run/user/1000:notmpcopyup,U,rw,size=64m,mode=0700,nosuid,nodev,noexec
 Environment=XDG_RUNTIME_DIR=/run/user/1000
 
 # The XDG base directories, spelled out at their spec defaults. Tools that
