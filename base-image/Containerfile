@@ -28,7 +28,7 @@ ARG AST_GREP_VERSION=0.51.3
 ARG SHFMT_VERSION=3.15.0
 ARG KUBECONFORM_VERSION=0.8.0
 ARG SIMPLEX_CHAT_VERSION=7.1.5
-ARG NONO_VERSION=0.82.0
+ARG NONO_VERSION=0.83.0
 
 # Cosign binary from upstream image (defined first so downloader can reference it)
 FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
@@ -627,13 +627,13 @@ COPY --from=simplex-chat-download /download/simplex-chat /usr/local/bin/simplex-
 FROM scratch AS nono-download-amd64
 ARG TARGETARCH
 ARG NONO_VERSION
-ADD --checksum=sha256:81d7a5616622dcf68ca0ed2b7e6b3af08c1216fb0c42dc6d7ecfbd2bbf2d3f50 \
+ADD --checksum=sha256:e3e659589a8cfc7676d228c7e0657288f86c8cee83dce3947c7debeccce45aab \
     https://github.com/nolabs-ai/nono/releases/download/v${NONO_VERSION}/nono-v${NONO_VERSION}-x86_64-unknown-linux-gnu.tar.gz /download/nono.tar.gz
 
 FROM scratch AS nono-download-arm64
 ARG TARGETARCH
 ARG NONO_VERSION
-ADD --checksum=sha256:de16b663f1941b4ff8500f75f34d10a497ef1d1934281573888fb9e808dab53e \
+ADD --checksum=sha256:32916356a4c3a4d73a0ebe49586fddab0e8bd9d09652add359785ea02da5bed2 \
     https://github.com/nolabs-ai/nono/releases/download/v${NONO_VERSION}/nono-v${NONO_VERSION}-aarch64-unknown-linux-gnu.tar.gz /download/nono.tar.gz
 
 # hadolint ignore=DL3006
