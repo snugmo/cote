@@ -36,7 +36,7 @@ FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
 # =============================================================================
 # DOWNLOADER — curl-only base for download-based install stages
 # =============================================================================
-FROM docker.io/curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93 AS downloader
+FROM docker.io/curlimages/curl@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c AS downloader
 # Intermediate stage only: root needed to place cosign in /usr/local/bin for
 # verification steps. `root` (and `user` below) exist in every cote image, so
 # DL3066's host-resolution concern is a false positive here.
