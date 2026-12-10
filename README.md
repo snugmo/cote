@@ -31,8 +31,8 @@ It provides the shell, tools, and context your agents need to work.
 | **[Java](https://adoptium.net/temurin/releases)**                  | 25              | dnf (Adoptium Temurin repo)                               |
 | **[Maven](https://maven.apache.org)**                              | Fedora 45 stock | dnf                                                       |
 | **[GCC](https://gcc.gnu.org) / [Clang](https://clang.llvm.org)**   | Fedora 45 stock | dnf                                                       |
-| **[Crush CLI](https://github.com/charmbracelet/crush)**            | 0.105.0         | GitHub release, cosign verified                           |
-| **[uv](https://github.com/astral-sh/uv)**                          | 0.13.13         | GitHub release                                            |
+| **[Crush CLI](https://github.com/charmbracelet/crush)**            | 1.0.0          | GitHub release, cosign verified                           |
+| **[uv](https://github.com/astral-sh/uv)**                          | 0.13.14         | GitHub release                                            |
 | **[cosign](https://github.com/sigstore/cosign)**                   | 3.1.6           | OCI image                                                 |
 | **[SimpleX Chat CLI](https://simplex.chat/docs/cli.html)**         | 7.1.5           | GitHub release (SHA-256 in release notes)                 |
 | **[nono](https://github.com/nolabs-ai/nono)**                      | 0.83.0          | GitHub release (SHA-256SUMS.txt)                          |
