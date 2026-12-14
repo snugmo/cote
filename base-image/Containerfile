@@ -24,7 +24,7 @@ ARG HELM_LS_VERSION=0.5.5
 ARG TOFU_LS_VERSION=0.5.3
 ARG PROTOLS_VERSION=0.7.4
 ARG HERDR_VERSION=0.9.5
-ARG AST_GREP_VERSION=0.51.3
+ARG AST_GREP_VERSION=0.51.4
 ARG SHFMT_VERSION=3.15.0
 ARG KUBECONFORM_VERSION=0.8.0
 ARG SIMPLEX_CHAT_VERSION=7.1.5
@@ -547,13 +547,13 @@ COPY --from=herdr-download /download/herdr /usr/local/bin/herdr
 FROM scratch AS ast-grep-download-amd64
 ARG TARGETARCH
 ARG AST_GREP_VERSION
-ADD --checksum=sha256:22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47 \
+ADD --checksum=sha256:d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1 \
     https://github.com/ast-grep/ast-grep/releases/download/${AST_GREP_VERSION}/app-x86_64-unknown-linux-gnu.zip /download/ast-grep.zip
 
 FROM scratch AS ast-grep-download-arm64
 ARG TARGETARCH
 ARG AST_GREP_VERSION
-ADD --checksum=sha256:5b44fd68e78744934b359b07badce347d4197ed50b341d50f1f99d056ecedb08 \
+ADD --checksum=sha256:f69f77886e2facaf1ef953566f2dc50cbdc8a6ee0f491d77bbb213443fc7113b \
     https://github.com/ast-grep/ast-grep/releases/download/${AST_GREP_VERSION}/app-aarch64-unknown-linux-gnu.zip /download/ast-grep.zip
 
 # hadolint ignore=DL3006
