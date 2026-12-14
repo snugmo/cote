@@ -4,7 +4,7 @@ Installs [PiG](https://pi-in-go.dev/) ([Pi-in-Go/PiG](https://github.com/Pi-in-G
 
 PiG runs in four modes: interactive TUI, print/JSON, RPC for process integration, and a Go SDK for embedding. Extend it with Go, Rust, Python, or Node extensions (Pi's own TypeScript/JavaScript extensions run unchanged), skills, prompt templates, themes, packages, and Piglets.
 
-Installed from the official npm package (`@pi-in-go/pig`) with `--ignore-scripts`. The package is a thin Node launcher whose `optionalDependencies` pull in the native `pig` binary for the build platform, so npm selects the correct architecture automatically and no lifecycle scripts are needed (upstream publishes the package without a `postinstall`). npm verifies the published tarball integrity (sha512) against the registry. PiG 0.9.0 tracks Pi 1.7.0.
+Installed from the official GitHub release: the `pig-<version>-linux-<arch>.tar.gz` asset, whose payload is a single statically linked Go binary — no Node launcher, no npm install step. The per-arch SHA-256 is pinned in the Containerfile and checked with `sha256sum -c` before unpacking; the digests come from the release's `SHA256SUMS` (the release also carries a sigstore bundle per asset, but it is produced by a workflow running on `refs/heads/main`, so its certificate identity cannot be pinned to a release tag). PiG 0.9.5 tracks Pi 1.9.0.
 
 The image bakes in the **example** LLM provider (a keyless OpenAI-compatible gateway at `https://llm.example.com/v1`) with the `qwen3.8-27b` model as the default, so the agent is usable out of the box (see [Built-in example LLM](#built-in-example-llm)).
 
@@ -54,13 +54,13 @@ pig -p "Summarize the changes in this repo"
 
 ## Built-in example LLM
 
-`~/.pig/agent/models.json` registers a provider named `example`:
+`~/.config/pig/agent/models.json` registers a provider named `example`:
 
 - **Endpoint**: `https://llm.example.com/v1` (OpenAI-compatible, **no auth required** — the config carries a dummy `apiKey` that the server ignores; PiG only requires *some* key for a provider's models to appear)
 - **Model**: `qwen3.8-27b` (Qwen 3.8 27B served by vLLM 0.27), 150k token context window, 32k max output tokens
 - **Reasoning**: the model is a reasoning model. Verified end-to-end, the `llm.example.com` deployment accepts PiG's thinking levels `off`, `medium`, and `xhigh` (and the full `off → minimal → low → medium → high → xhigh → max` set cycles on the model)
 
-`~/.pig/agent/settings.json` sets `defaultProvider: example`, `defaultModel: qwen3.8-27b`, and `defaultThinkingLevel: medium`, so a bare `pig` run uses thinking at moderate effort. Override per run:
+`~/.config/pig/agent/settings.json` sets `defaultProvider: example`, `defaultModel: qwen3.8-27b`, and `defaultThinkingLevel: medium`, so a bare `pig` run uses thinking at moderate effort. Override per run:
 
 ```bash
 pig --thinking off            # disable thinking for this run
@@ -69,7 +69,7 @@ pig --model qwen3.8-27b:low  # model + thinking level in one flag
 pig --list-models            # list registered models
 ```
 
-To point pig at a different gateway, edit `~/.pig/agent/models.json` (an OpenAI-compatible endpoint needs `baseUrl`, `api: "openai-completions"`, and an `apiKey`) or use `/model` with a standard provider that has a real credential configured.
+To point pig at a different gateway, edit `~/.config/pig/agent/models.json` (an OpenAI-compatible endpoint needs `baseUrl`, `api: "openai-completions"`, and an `apiKey`) or use `/model` with a standard provider that has a real credential configured.
 
 ## IDE Integration
 
@@ -82,13 +82,13 @@ PiG also exposes `pig auth`, `pig status`, and `pig verify` (verify the binary, 
 
 ## Configuration
 
-PiG keeps all of its state under `~/.pig` (pre-created for the workspace user) and never reads or writes `~/.pi`:
+PiG resolves its config through XDG and keeps all of its state under `~/.config/pig` (config root; pre-created for the workspace user, honours `XDG_CONFIG_HOME`) and never reads or writes `~/.pi`:
 
-- Settings: `~/.pig/agent/settings.json` (pre-filled with the example defaults)
-- Custom endpoints and models: `~/.pig/agent/models.json` (pre-filled with the example provider)
-- Stored API keys and OAuth tokens: `~/.pig/agent/auth.json`
-- Project trust decisions: `~/.pig/agent/trust.json`
-- Extensions / skills / prompts / themes: `~/.pig/agent/extensions/`, `skills/`, `prompts/`, `themes/`
+- Settings: `~/.config/pig/agent/settings.json` (pre-filled with the example defaults)
+- Custom endpoints and models: `~/.config/pig/agent/models.json` (pre-filled with the example provider)
+- Stored API keys and OAuth tokens: `~/.config/pig/agent/auth.json`
+- Project trust decisions: `~/.config/pig/agent/trust.json`
+- Extensions / skills / prompts / themes: `~/.config/pig/agent/extensions/`, `skills/`, `prompts/`, `themes/`
 - Project-local config: `.pig/` in each repo (read only from the working directory, never parent dirs)
 
 First run in a project prompts to trust it before reading `.pig/settings.json` and project extensions. Install packages or extensions with `pig install <source>` (user scope) or `pig install <source> -l` (project scope); write a new extension with `pig extension init <path>`. Edit an extension while PiG runs and use `/reload` to pick it up without restarting.

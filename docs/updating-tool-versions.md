@@ -42,17 +42,17 @@ These apply whenever an agent session needs network access — both for version 
 | `SHFMT_VERSION`           | `gh api repos/mvdan/sh/releases/latest --jq .tag_name` (strip the `v` prefix; hash pinned in ADD; recompute on bump)                                                       |
 | `KUBECONFORM_VERSION`     | `gh api repos/yannh/kubeconform/releases/latest --jq .tag_name` (hash pinned in ADD; update from the upstream checksum file on bump)                                       |
 | `PI_VERSION`              | `gh api repos/earendil-works/pi/releases/latest --jq .tag_name` (extension image `extensions/pi/`; npm registry is the install source, see note below)                     |
-| `PIG_VERSION`             | `gh api repos/Pi-in-Go/PiG/releases/latest --jq .tag_name` (extension image `extensions/pi-in-go/`; npm registry `@pi-in-go/pig` is the install source, see note)      |
+| `PIG_VERSION`             | `gh api repos/Pi-in-Go/PiG/releases/latest --jq .tag_name` (extension image `extensions/pi-in-go/`; installed from the GitHub release tarball, **not** npm — see note below) |
 | `SIMPLEX_CHAT_VERSION`    | `gh api repos/simplex-chat/simplex-chat/releases/latest --jq .tag_name` (no `v` prefix; hash published in the release body; recompute on bump)                             |
 | `NONO_VERSION`            | `gh api repos/nolabs-ai/nono/releases/latest --jq .tag_name` (strip the `v` prefix; hash published in the release's `SHA256SUMS.txt`; recompute on bump)                   |
 
-Note: the pi extension installs the npm package `@earendil-works/pi-coding-agent` (`extensions/pi/Containerfile`), so the npm registry is the source of truth for what actually gets installed: download `https://registry.npmjs.org/@earendil-works%2Fpi-coding-agent/latest`, then `jq .version` to cross-check the ARG. Likewise, the PiG extension installs the npm package `@pi-in-go/pig` (`extensions/pi-in-go/Containerfile`): download `https://registry.npmjs.org/@pi-in-go%2Fpig/latest`, then `jq .version` to cross-check `PIG_VERSION` (the GitHub release tag `v<tag>` sources the release archives).
+Note: the pi extension installs the npm package `@earendil-works/pi-coding-agent` (`extensions/pi/Containerfile`), so the npm registry is the source of truth for what actually gets installed: download `https://registry.npmjs.org/@earendil-works%2Fpi-coding-agent/latest`, then `jq .version` to cross-check the ARG. The PiG extension does **not** use npm — it installs the `pig-<version>-linux-<arch>.tar.gz` asset from the GitHub release (`extensions/pi-in-go/Containerfile`), so the GitHub release tag is the source of truth for `PIG_VERSION`. On a bump, update `PIG_SHA256_amd64` / `PIG_SHA256_arm64` from the release's `SHA256SUMS` (the `pig-<v>-linux-{amd64,arm64}.tar.gz` lines; the release also carries a sigstore bundle per asset, but it is signed from `refs/heads/main` so its identity cannot be pinned to a tag). npm may lag the GitHub release — `@pi-in-go/pig` has been behind for 0.9.5 — which is exactly why the install no longer depends on it.
 
 ## Hash Recomputation on Bumps
 
-Thirteen tools pin per-architecture SHA-256 hashes in the `ADD --checksum=sha256:…` lines of their per-arch download stages: go, uv, kubectl-linstor, tofu-ls, protols, kubeconform, marksman, helm-ls, ast-grep, gh, herdr, simplex-chat, nono. After bumping one of their global `ARG <TOOL>_VERSION` lines, update both `--checksum` values.
+Fourteen tools pin per-architecture SHA-256 hashes: thirteen in the `ADD --checksum=sha256:…` lines of the per-arch download stages of `base-image/Containerfile` — go, uv, kubectl-linstor, tofu-ls, protols, kubeconform, marksman, helm-ls, ast-grep, gh, herdr, simplex-chat, nono — plus pig, which pins `ARG PIG_SHA256_amd64` / `ARG PIG_SHA256_arm64` in `extensions/pi-in-go/Containerfile` and checks them with `sha256sum -c`. After bumping one of their global `ARG <TOOL>_VERSION` lines, update both hashes.
 
-**Case 1 — upstream publishes a hash file (go, uv, kubectl-linstor, tofu-ls, protols, kubeconform, gh, nono).** Download only the hash file with the `download` tool (no binary fetch needed) and read the new hashes:
+**Case 1 — upstream publishes a hash file (go, uv, kubectl-linstor, tofu-ls, protols, kubeconform, gh, nono, pig).** Download only the hash file with the `download` tool (no binary fetch needed) and read the new hashes:
 
    - go: `https://dl.google.com/go/go<ver>.linux-amd64.tar.gz.sha256` and `.../go<ver>.linux-arm64.tar.gz.sha256`
    - uv: `https://github.com/astral-sh/uv/releases/download/<ver>/uv-x86_64-unknown-linux-gnu.tar.gz.sha256` and `.../uv-aarch64-unknown-linux-gnu.tar.gz.sha256`
@@ -62,6 +62,7 @@ Thirteen tools pin per-architecture SHA-256 hashes in the `ADD --checksum=sha256
    - kubeconform: `https://github.com/yannh/kubeconform/releases/download/v<ver>/CHECKSUMS`
    - gh: `https://github.com/cli/cli/releases/download/v<ver>/gh_<ver>_checksums.txt`
    - nono: `https://github.com/nolabs-ai/nono/releases/download/v<ver>/SHA256SUMS.txt`
+   - pig: `https://github.com/Pi-in-Go/PiG/releases/download/v<ver>/SHA256SUMS` — read the `pig-<ver>-linux-amd64.tar.gz` and `pig-<ver>-linux-arm64.tar.gz` lines, and put them in `PIG_SHA256_amd64` / `PIG_SHA256_arm64`. The release ships three binary flavors (`pig-`, `pig-acp-`, `pig-standard-`); this image installs the plain `pig-` flavor.
 
 **Case 2 — no hash file (marksman, helm-ls, ast-grep, herdr, simplex-chat).** Download each release asset into /tmp with the `download` tool and run `sha256sum /tmp/<asset>` on each file:
 

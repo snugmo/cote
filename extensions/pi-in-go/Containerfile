@@ -19,27 +19,57 @@ FROM ${BASE_IMAGE}
 # hadolint ignore=DL3066
 USER root
 
-ARG PIG_VERSION=0.9.0
+# Install the official PiG release binary from the GitHub release. PiG ships
+# one statically linked Go binary per os/cpu pair in pig-<v>-linux-<arch>
+# .tar.gz (no Node launcher, no npm install step); the archive nests the
+# payload under pig-<v>-linux-<arch>/ alongside LICENSES/, NOTICE and
+# THIRD_PARTY_NOTICES.md, which are kept in /usr/share/licenses/pig.
+#
+# The release carries a sigstore bundle per asset, but its certificate comes
+# from a workflow running on refs/heads/main, so the identity cannot be
+# pinned to a release tag the way the base image pins crush — the digest is
+# instead hardcoded below, taken from the release's SHA256SUMS.
+#
+# The digests are per-arch, so this is a curl install keyed on TARGETARCH
+# rather than the base image's ADD --checksum per-arch stages: `downloader`
+# is a stage inside base-image/Containerfile and is not visible from an
+# extension build. The base image ships curl, tar and gzip.
+# PiG 0.9.5 tracks Pi 1.9.0.
+ARG PIG_VERSION=0.9.5
+ARG TARGETARCH
+ARG PIG_SHA256_amd64=0529a6ddf72a20d13c813df8cdfcafb66640238c3bf22d1c479cf0f302a975fd
+ARG PIG_SHA256_arm64=f251ed1bdc5f3a0fa58319379383e3843a78c07112b02f5a0224be758058ccc6
 
-# Install the official PiG npm package globally. @pi-in-go/pig is a thin Node
-# launcher (bin/pig.js) whose optionalDependencies pull in the native pig
-# binary for the build platform (@pi-in-go/pig-linux-<arch>), so npm selects the
-# correct architecture automatically and no lifecycle scripts are required (the
-# package ships without a postinstall). npm verifies the published tarball
-# integrity (sha512) against the registry. PiG 0.9.0 tracks Pi 1.7.0.
-RUN npm install -g --ignore-scripts --no-audit --no-fund \
-      "@pi-in-go/pig@${PIG_VERSION}" && \
+# The archive nests its payload under pig-<v>-linux-<arch>/, and `mv` of a
+# directory onto an existing target nests it again, so the payload directory is
+# moved into /usr/share/licenses rather than copied file by file.
+RUN set -eu; \
+    case "${TARGETARCH}" in \
+        amd64) PIG_SHA256="${PIG_SHA256_amd64}" ;; \
+        arm64) PIG_SHA256="${PIG_SHA256_arm64}" ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL "https://github.com/Pi-in-Go/PiG/releases/download/v${PIG_VERSION}/pig-${PIG_VERSION}-linux-${TARGETARCH}.tar.gz" -o /tmp/pig.tar.gz && \
+    echo "${PIG_SHA256}  /tmp/pig.tar.gz" > /tmp/pig.sum && \
+    sha256sum -c /tmp/pig.sum && \
+    mkdir -p /tmp/pig-extract && \
+    tar -xzf /tmp/pig.tar.gz -C /tmp/pig-extract && \
+    mv /tmp/pig-extract/*/ /tmp/pig-payload && \
+    install -m 0755 /tmp/pig-payload/pig /usr/local/bin/pig && \
+    mkdir -p /usr/share/licenses && \
+    mv /tmp/pig-payload /usr/share/licenses/pig && \
+    rm -rf /tmp/pig-extract /tmp/pig.tar.gz /tmp/pig.sum && \
     pig --version
 
 # Create PiG's config directory for the workspace user and bake in the example LLM
 # provider (a keyless OpenAI-compatible gateway at
 # https://llm.example.com/v1) as the default model, so the agent is usable out of the
-# box. PiG keeps its state under ~/.pig (agent dir ~/.pig/agent) and never reads
-# or writes ~/.pi.
-RUN mkdir -p /home/user/.pig/agent && \
-    chown -R user:user /home/user/.pig
+# box. PiG resolves its config through XDG: config root ~/.config/pig, agent dir
+# ~/.config/pig/agent (honours XDG_CONFIG_HOME). It never reads or writes ~/.pi.
+RUN mkdir -p /home/user/.config/pig/agent && \
+    chown -R user:user /home/user/.config/pig
 
-COPY --chown=user:user models.json settings.json /home/user/.pig/agent/
+COPY --chown=user:user models.json settings.json /home/user/.config/pig/agent/
 
 # hadolint ignore=DL3066
 USER user

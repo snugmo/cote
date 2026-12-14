@@ -41,14 +41,18 @@ Reference Docs* apply.
 1. List the current pins in `base-image/Containerfile` (`grep -n 'ARG .*_VERSION\|^FROM .*@sha256'`)
    and in each `extensions/*/Containerfile` (`PI_VERSION`, `PIG_VERSION`).
 2. Build a todo list with one item per pinned tool, then check them one at a
-   time per the docs table. For Pi and PiG the npm registry is the source of
-   truth for what gets installed; cross-check the GitHub release tag too.
+   time per the docs table. For Pi the npm registry is the source of truth
+   for what gets installed; cross-check the GitHub release tag too. PiG
+   installs from the GitHub release tarball, not npm, so its tag is the
+   source of truth (npm has lagged a release behind).
 3. For each tool with a newer release:
    - Edit the global `ARG <TOOL>_VERSION` line.
    - If the tool pins per-arch SHA-256 hashes (see docs *Hash Recomputation on
-     Bumps*: hash-file case vs download-and-sha256sum case), update both
-     `--checksum=sha256:…` values. For digest-pinned images (cosign, curlimages/curl,
-     oven/bun) update the `FROM … @sha256:…` reference.
+     Bumps*: hash-file case vs download-and-sha256sum case), update both values:
+     the `--checksum=sha256:…` lines in `base-image/Containerfile`, or
+     `PIG_SHA256_amd64` / `PIG_SHA256_arm64` for the PiG extension. For
+     digest-pinned images (cosign, curlimages/curl, oven/bun) update the
+     `FROM … @sha256:…` reference.
    - Commit that one tool. Message:
      `📦 chore(<scope>): update <tool> from <old> to <new>` where `<scope>` is
      `base-image` or the extension name (`pi`, `pi-in-go`), with the required
