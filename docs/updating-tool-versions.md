@@ -62,7 +62,7 @@ Fourteen tools pin per-architecture SHA-256 hashes: thirteen in the `ADD --check
    - kubeconform: `https://github.com/yannh/kubeconform/releases/download/v<ver>/CHECKSUMS`
    - gh: `https://github.com/cli/cli/releases/download/v<ver>/gh_<ver>_checksums.txt`
    - nono: `https://github.com/nolabs-ai/nono/releases/download/v<ver>/SHA256SUMS.txt`
-   - pig: `https://github.com/Pi-in-Go/PiG/releases/download/v<ver>/SHA256SUMS` — read the `pig-<ver>-linux-{amd64,arm64}.tar.gz` lines into `PIG_SHA256_amd64` / `PIG_SHA256_arm64`, and the `pig-acp-<ver>-linux-{amd64,arm64}.tar.gz` lines into `PIG_ACP_SHA256_amd64` / `PIG_ACP_SHA256_arm64`. The release also ships a `pig-standard-` flavor, which this image does not install; every release from 0.8.0 on carries `pig-acp`, and it exists only as a release asset, never on npm.
+   - pig: `https://github.com/Pi-in-Go/PiG/releases/download/v<ver>/SHA256SUMS` — read the `pig-<ver>-linux-{amd64,arm64}.tar.gz` lines into `PIG_SHA256_amd64` / `PIG_SHA256_arm64`, and the `pig-acp-<ver>-linux-{amd64,arm64}.tar.gz` lines into `PIG_ACP_SHA256_amd64` / `PIG_ACP_SHA256_arm64`. The release also ships a `pig-standard-` flavor (a fused Piglet Binary) which this image deliberately does not install — see [docs/extensions.md](extensions.md) → *Credentials / gotchas*; every release from 0.8.0 on carries `pig-acp`, and it exists only as a release asset, never on npm.
 
 **Case 2 — no hash file (marksman, helm-ls, ast-grep, herdr, simplex-chat).** Download each release asset into /tmp with the `download` tool and run `sha256sum /tmp/<asset>` on each file:
 
