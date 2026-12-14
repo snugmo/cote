@@ -19,37 +19,42 @@ FROM ${BASE_IMAGE}
 # hadolint ignore=DL3066
 USER root
 
-# Install the official PiG release binary from the GitHub release. PiG ships
-# one statically linked Go binary per os/cpu pair in pig-<v>-linux-<arch>
-# .tar.gz (no Node launcher, no npm install step); the archive nests the
-# payload under pig-<v>-linux-<arch>/ alongside LICENSES/, NOTICE and
-# THIRD_PARTY_NOTICES.md, which are kept in /usr/share/licenses/pig.
+# Install the official PiG release binaries from the GitHub release: the `pig`
+# agent and the `pig-acp` companion that lets ACP clients (Zed, JetBrains and
+# other editors) drive it over stdin/stdout. Both are statically linked Go
+# binaries — no Node launcher, no npm install step. Every PiG release from
+# 0.8.0 on ships pig-acp as its own archive.
 #
-# The release carries a sigstore bundle per asset, but its certificate comes
-# from a workflow running on refs/heads/main, so the identity cannot be
-# pinned to a release tag the way the base image pins crush — the digest is
-# instead hardcoded below, taken from the release's SHA256SUMS.
+# Each release asset carries a sigstore bundle, but its certificate comes from
+# a workflow running on refs/heads/main, so the identity cannot be pinned to a
+# release tag the way the base image pins crush — the digests are instead
+# hardcoded below, taken from the release's SHA256SUMS. They are per-arch, so
+# this is a curl install keyed on TARGETARCH rather than the base image's
+# ADD --checksum per-arch stages: `downloader` is a stage inside
+# base-image/Containerfile and is not visible from an extension build. The base
+# image ships curl, tar and gzip.
 #
-# The digests are per-arch, so this is a curl install keyed on TARGETARCH
-# rather than the base image's ADD --checksum per-arch stages: `downloader`
-# is a stage inside base-image/Containerfile and is not visible from an
-# extension build. The base image ships curl, tar and gzip.
 # PiG 0.9.5 tracks Pi 1.9.0.
 ARG PIG_VERSION=0.9.5
 ARG TARGETARCH
 ARG PIG_SHA256_amd64=0529a6ddf72a20d13c813df8cdfcafb66640238c3bf22d1c479cf0f302a975fd
 ARG PIG_SHA256_arm64=f251ed1bdc5f3a0fa58319379383e3843a78c07112b02f5a0224be758058ccc6
+ARG PIG_ACP_SHA256_amd64=0e2b2c9ef7456b4e1f2d996fe2a7fc95f319548996fa1aaf6937b55ff9e7b3c3
+ARG PIG_ACP_SHA256_arm64=0dbf600810bc35d0f79fb162247c6359d32d5761eedbea4fc559072d00f85bf2
 
-# The archive nests its payload under pig-<v>-linux-<arch>/, and `mv` of a
-# directory onto an existing target nests it again, so the payload directory is
-# moved into /usr/share/licenses rather than copied file by file.
+# The two archives are laid out differently: pig-<v>-linux-<arch>.tar.gz nests
+# its payload under pig-<v>-linux-<arch>/, while pig-acp-<v>-linux-<arch>
+# .tar.gz is flat. The nested one is moved into /usr/share/licenses/pig rather
+# than copied file by file, since `mv` of a directory onto an existing target
+# nests it again.
 RUN set -eu; \
     case "${TARGETARCH}" in \
-        amd64) PIG_SHA256="${PIG_SHA256_amd64}" ;; \
-        arm64) PIG_SHA256="${PIG_SHA256_arm64}" ;; \
+        amd64) PIG_SHA256="${PIG_SHA256_amd64}"; PIG_ACP_SHA256="${PIG_ACP_SHA256_amd64}" ;; \
+        arm64) PIG_SHA256="${PIG_SHA256_arm64}"; PIG_ACP_SHA256="${PIG_ACP_SHA256_arm64}" ;; \
         *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac && \
-    curl -fsSL "https://github.com/Pi-in-Go/PiG/releases/download/v${PIG_VERSION}/pig-${PIG_VERSION}-linux-${TARGETARCH}.tar.gz" -o /tmp/pig.tar.gz && \
+    RELEASE="https://github.com/Pi-in-Go/PiG/releases/download/v${PIG_VERSION}" && \
+    curl -fsSL "${RELEASE}/pig-${PIG_VERSION}-linux-${TARGETARCH}.tar.gz" -o /tmp/pig.tar.gz && \
     echo "${PIG_SHA256}  /tmp/pig.tar.gz" > /tmp/pig.sum && \
     sha256sum -c /tmp/pig.sum && \
     mkdir -p /tmp/pig-extract && \
@@ -59,7 +64,22 @@ RUN set -eu; \
     mkdir -p /usr/share/licenses && \
     mv /tmp/pig-payload /usr/share/licenses/pig && \
     rm -rf /tmp/pig-extract /tmp/pig.tar.gz /tmp/pig.sum && \
-    pig --version
+    # pig-acp defaults to "the pig beside pig-acp, else pig on PATH", so both
+    # belong in /usr/local/bin. The acp archive also carries a copy of the pig
+    # binary (byte-identical to the one installed above), which is discarded.
+    curl -fsSL "${RELEASE}/pig-acp-${PIG_VERSION}-linux-${TARGETARCH}.tar.gz" -o /tmp/pig-acp.tar.gz && \
+    echo "${PIG_ACP_SHA256}  /tmp/pig-acp.tar.gz" > /tmp/pig-acp.sum && \
+    sha256sum -c /tmp/pig-acp.sum && \
+    mkdir -p /tmp/pig-acp-extract && \
+    tar -xzf /tmp/pig-acp.tar.gz -C /tmp/pig-acp-extract && \
+    install -m 0755 /tmp/pig-acp-extract/pig-acp /usr/local/bin/pig-acp && \
+    # keep the notice files, drop the duplicate binaries
+    rm -f /tmp/pig-acp-extract/pig /tmp/pig-acp-extract/pig-acp && \
+    mkdir -p /usr/share/licenses && \
+    mv /tmp/pig-acp-extract /usr/share/licenses/pig-acp && \
+    rm -f /tmp/pig-acp.tar.gz /tmp/pig-acp.sum && \
+    pig --version && \
+    pig-acp --version
 
 # Create PiG's config directory for the workspace user and bake in the example LLM
 # provider (a keyless OpenAI-compatible gateway at

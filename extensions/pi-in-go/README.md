@@ -4,7 +4,7 @@ Installs [PiG](https://pi-in-go.dev/) ([Pi-in-Go/PiG](https://github.com/Pi-in-G
 
 PiG runs in four modes: interactive TUI, print/JSON, RPC for process integration, and a Go SDK for embedding. Extend it with Go, Rust, Python, or Node extensions (Pi's own TypeScript/JavaScript extensions run unchanged), skills, prompt templates, themes, packages, and Piglets.
 
-Installed from the official GitHub release: the `pig-<version>-linux-<arch>.tar.gz` asset, whose payload is a single statically linked Go binary — no Node launcher, no npm install step. The per-arch SHA-256 is pinned in the Containerfile and checked with `sha256sum -c` before unpacking; the digests come from the release's `SHA256SUMS` (the release also carries a sigstore bundle per asset, but it is produced by a workflow running on `refs/heads/main`, so its certificate identity cannot be pinned to a release tag). PiG 0.9.5 tracks Pi 1.9.0.
+Installed from the official GitHub release: the `pig-<version>-linux-<arch>.tar.gz` and `pig-acp-<version>-linux-<arch>.tar.gz` assets, whose payloads are statically linked Go binaries — no Node launcher, no npm install step. The per-arch SHA-256 is pinned in the Containerfile and checked with `sha256sum -c` before unpacking; the digests come from the release's `SHA256SUMS` (the release also carries a sigstore bundle per asset, but it is produced by a workflow running on `refs/heads/main`, so its certificate identity cannot be pinned to a release tag). PiG 0.9.5 tracks Pi 1.9.0.
 
 The image bakes in the **example** LLM provider (a keyless OpenAI-compatible gateway at `https://llm.example.com/v1`) with the `qwen3.8-27b` model as the default, so the agent is usable out of the box (see [Built-in example LLM](#built-in-example-llm)).
 
@@ -76,6 +76,7 @@ To point pig at a different gateway, edit `~/.config/pig/agent/models.json` (an 
 PiG is a terminal agent. From an IDE, run it in a terminal pane, or integrate it programmatically:
 
 - **RPC mode** (`pig --mode rpc`) — JSON protocol over stdio for process-based editor plugins
+- **ACP** (`pig-acp`) — Agent Client Protocol adapter, for ACP clients such as Zed and JetBrains. An editor starts `pig-acp` and it speaks ACP on stdin/stdout, driving `pig --mode rpc` per session. It resolves `pig` from the directory beside it, else from `PATH`, or takes `--pig <command>`; `pig-acp --version` reports its own version, which tracks ACP protocol 1 rather than the PiG release.
 - **Go SDK** (`github.com/Pi-in-Go/PiG`) — embed PiG in your own Go tools; Piglets can fuse extensions into a standalone native binary
 
 PiG also exposes `pig auth`, `pig status`, and `pig verify` (verify the binary, downloads, and installed packages) for operational checks.
