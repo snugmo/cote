@@ -27,7 +27,7 @@ ARG HERDR_VERSION=0.9.5
 ARG AST_GREP_VERSION=0.51.4
 ARG SHFMT_VERSION=3.15.0
 ARG KUBECONFORM_VERSION=0.8.0
-ARG SIMPLEX_CHAT_VERSION=7.1.5
+ARG SIMPLEX_CHAT_VERSION=7.1.7
 ARG NONO_VERSION=0.83.0
 
 # Cosign binary from upstream image (defined first so downloader can reference it)
@@ -621,13 +621,13 @@ RUN tar -xzf /download/kubeconform.tar.gz -C /usr/local/bin kubeconform && \
 FROM scratch AS simplex-chat-download-amd64
 ARG TARGETARCH
 ARG SIMPLEX_CHAT_VERSION
-ADD --checksum=sha256:85a7ef602f208206103d8c072adb37b575ecc68b42fe68dad8c97afc3e510bf5 --chmod=0755 \
+ADD --checksum=sha256:5704a2ddaeb2431c554c53301f8d6c740dfb8332a86eec4b59e0d47f979fd64a --chmod=0755 \
     https://github.com/simplex-chat/simplex-chat/releases/download/v${SIMPLEX_CHAT_VERSION}/simplex-chat-ubuntu-22_04-x86_64 /download/simplex-chat
 
 FROM scratch AS simplex-chat-download-arm64
 ARG TARGETARCH
 ARG SIMPLEX_CHAT_VERSION
-ADD --checksum=sha256:6e1fc12fbfd819e05de872fe29472f6be6553c4ee7ee223e4a1ed8bedf5038a0 --chmod=0755 \
+ADD --checksum=sha256:761383d4ffaf11f16686234a5069ba5e912669dc345b43ae3175414493ddfa74 --chmod=0755 \
     https://github.com/simplex-chat/simplex-chat/releases/download/v${SIMPLEX_CHAT_VERSION}/simplex-chat-ubuntu-22_04-aarch64 /download/simplex-chat
 
 # hadolint ignore=DL3006
