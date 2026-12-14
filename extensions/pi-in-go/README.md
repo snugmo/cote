@@ -1,6 +1,6 @@
 # PiG (Pi in Go) Extension
 
-Installs [PiG](https://pi-in-go.dev/) ([MichaelKinsy/PiG](https://github.com/MichaelKinsy/PiG)) on top of the cote base image. PiG is a faithful Go implementation of the [Pi coding agent](https://pi.dev) — the same small core, re-implemented as a single native binary, tracking Pi's behavior with explicit parity evidence. It starts in ~21 ms (vs ~300 ms for Pi) with about a quarter of the peak memory, and no Node.js runtime is required unless you run TypeScript extensions.
+Installs [PiG](https://pi-in-go.dev/) ([Pi-in-Go/PiG](https://github.com/Pi-in-Go/PiG)) on top of the cote base image. PiG is a faithful Go implementation of the [Pi coding agent](https://pi.dev) — the same small core, re-implemented as a single native binary, tracking Pi's behavior with explicit parity evidence. It starts in ~21 ms (vs ~300 ms for Pi) with about a quarter of the peak memory, and no Node.js runtime is required unless you run TypeScript extensions.
 
 PiG runs in four modes: interactive TUI, print/JSON, RPC for process integration, and a Go SDK for embedding. Extend it with Go, Rust, Python, or Node extensions (Pi's own TypeScript/JavaScript extensions run unchanged), skills, prompt templates, themes, packages, and Piglets.
 
@@ -76,7 +76,7 @@ To point pig at a different gateway, edit `~/.pig/agent/models.json` (an OpenAI-
 PiG is a terminal agent. From an IDE, run it in a terminal pane, or integrate it programmatically:
 
 - **RPC mode** (`pig --mode rpc`) — JSON protocol over stdio for process-based editor plugins
-- **Go SDK** (`github.com/MichaelKinsy/PiG`) — embed PiG in your own Go tools; Piglets can fuse extensions into a standalone native binary
+- **Go SDK** (`github.com/Pi-in-Go/PiG`) — embed PiG in your own Go tools; Piglets can fuse extensions into a standalone native binary
 
 PiG also exposes `pig auth`, `pig status`, and `pig verify` (verify the binary, downloads, and installed packages) for operational checks.
 
