@@ -24,9 +24,9 @@ USER root
 
 # The xpra-html5 client is not published on PyPI; upstream builds its
 # distro packages from this git repo (setup.py install). Pin a specific
-# commit (VERSION 22 as of this commit) for reproducible builds.
-ARG HTML5_CLIENT_VERSION=22
-ARG HTML5_CLIENT_COMMIT=3029a041715cd042a90e2a2a8d4224e8afcb151e
+# commit — the upstream v22.1 release tag — for reproducible builds.
+ARG HTML5_CLIENT_VERSION=22.1
+ARG HTML5_CLIENT_COMMIT=80fa872a953d3d6f116564030a9effa29b2d9691
 
 # Xpra server and X11 dependencies (Fedora packages):
 #  - xpra: the server (and client). Hard-deps on the headless-capable
