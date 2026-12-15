@@ -448,3 +448,122 @@ jobs:
           set -euo pipefail
           cosign sign --yes --recursive \
             "${REGISTRY}/${NAMESPACE}/cote@${{ steps.merge.outputs.digest }}"
+
+  verify:
+    name: Verify the published release
+    needs: [meta, merge-base, merge-ext]
+    # Only a tag push is a release; a workflow_dispatch build publishes
+    # unsigned/unattested images and there is nothing to verify.
+    if: ${{ github.ref_type == 'tag' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      # Pull the published images to verify their signatures/attestations.
+      contents: read
+    env:
+      # The job env cannot reference the workflow-level env context, so
+      # read the registry coordinates from the repo variables directly
+      # (the same source the workflow env uses).
+      IMAGE: ${{ vars.REGISTRY_SERVER }}/${{ vars.REGISTRY_NAMESPACE }}/cote
+      # The keyless identity every signature/attestation in this release
+      # carries: this workflow, run by this repo at the pushed tag, under
+      # the GitHub Actions OIDC issuer. Verification pins to exactly this,
+      # so a signature from any other workflow/repo fails.
+      CERT_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/publish.yaml@refs/tags/${{ github.ref_name }}
+      CERT_OIDC_ISSUER: https://token.actions.githubusercontent.com
+    strategy:
+      fail-fast: false
+      matrix:
+        # The merged manifests to verify, with the per-arch tags whose
+        # child digests the --recursive signature must also cover.
+        include:
+          - name: base
+            tag-suffix: ""
+          - name: pi
+            tag-suffix: pi
+          - name: pi-in-go
+            tag-suffix: pi-in-go
+          - name: xpra
+            tag-suffix: xpra
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+      # The SHA is cosign-installer v4.1.4: pin the signing/verification
+      # tool the same way the publish jobs pin the signing tool.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Resolve the published digests
+        id: digest
+        run: |
+          set -euo pipefail
+          version="${{ needs.meta.outputs.version }}"
+          suffix="${{ matrix.tag-suffix }}"
+          if [ -z "$suffix" ]; then
+            ref="${IMAGE}:${version}-base"
+          else
+            ref="${IMAGE}:${version}-${suffix}"
+          fi
+          # Re-resolve from the registry tag, not from the merge job's
+          # output: this verifies what is ACTUALLY published now.
+          digest="$(docker buildx imagetools inspect "$ref" | awk '/^Digest:/{print $2}')"
+          if [ -z "$digest" ] || [ "$digest" = "null" ]; then
+            echo "::error::could not resolve $ref"
+            exit 1
+          fi
+          echo "ref=${IMAGE}@${digest}" >> "$GITHUB_OUTPUT"
+          # The SBOM attestations bind to each per-arch child digest (not
+          # the list), so resolve the children from the published index.
+          index="$(docker buildx imagetools inspect --raw "$ref")"
+          for arch in amd64 arm64; do
+            child="$(jq -r --arg a "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $a) | .digest' <<<"$index")"
+            if [ -z "$child" ] || [ "$child" = "null" ]; then
+              echo "::error::no linux/$arch child under $ref"
+              exit 1
+            fi
+            echo "child_${arch}=${IMAGE}@${child}" >> "$GITHUB_OUTPUT"
+          done
+      - name: Verify the image signature (cosign, keyless)
+        run: |
+          set -euo pipefail
+          # --recursive checks the manifest-list digest AND each
+          # per-platform child manifest against the workflow identity.
+          cosign verify \
+            --certificate-identity "$CERT_IDENTITY" \
+            --certificate-oidc-issuer "$CERT_OIDC_ISSUER" \
+            --recursive \
+            "${{ steps.digest.outputs.ref }}"
+      - name: Verify the image SLSA provenance attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # gh attestation verifies the attestation's signature against
+          # the repo and the signer workflow, and checks the predicate
+          # type. It reads the attestation from GitHub's attestation
+          # store (the canonical path; push-to-registry also stored it
+          # next to the image). Provenance was attested for the list.
+          gh attestation verify "oci://${{ steps.digest.outputs.ref }}" \
+            --repo "${{ github.repository }}" \
+            --signer-workflow "${{ github.repository }}/.github/workflows/publish.yaml" \
+            --predicate-type "https://slsa.dev/provenance/v1"
+      - name: Verify the per-arch SBOM attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The CycloneDX SBOM predicate type actions/attest emits is
+          # https://cyclonedx.org/bom. The SBOM attestations bind to each
+          # per-arch child digest, so verify each child.
+          for child in "${{ steps.digest.outputs.child_amd64 }}" "${{ steps.digest.outputs.child_arm64 }}"; do
+            echo "verifying SBOM attestation: $child"
+            gh attestation verify "oci://${child}" \
+              --repo "${{ github.repository }}" \
+              --signer-workflow "${{ github.repository }}/.github/workflows/publish.yaml" \
+              --predicate-type "https://cyclonedx.org/bom"
+          done
