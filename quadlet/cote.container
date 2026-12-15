@@ -1,86 +1,50 @@
-# cote.container
-#
-# Quadlet (Podman) unit that runs the cote base dev image as a *user* systemd
-# service. Install location on your host:
+# cote.container — Quadlet (Podman) unit that runs the cote dev image as a
+# *user* systemd service. Install it at
 #     ~/.config/containers/systemd/cote.container
-# (or $XDG_CONFIG_HOME/containers/systemd/ when XDG_CONFIG_HOME is set)
-#
-# It generates the user service "cote.service", which owns a rootless
-# podman container of the same name -- `podman exec cote ...` is how you
-# get a shell in the workspace.
-#
-# The systemd-ified equivalent of this manual one-liner:
-#   podman run -d --replace --name=cote --hostname=cote \
-#     --userns=keep-id:uid=1000,gid=1000 \
-#     -v dev-projects:/projects/ -w /projects -v dev-home:/home/user \
-#     -v /var/tmp -e TERM=xterm-256color -e COLORTERM=truecolor <image>:<tag>
-#
-# From now on you don't run `podman run` yourself -- you drive it with systemd:
-#     systemctl --user start   cote
-#     systemctl --user stop    cote
-#     systemctl --user restart cote
-# (Quadlet injects -d --sdnotify=conmon --replace --rm --cgroups=split into the
-#  underlying podman command automatically; see the [Container] note below.)
+# then drive it with systemd instead of `podman run`:
+#     systemctl --user start cote   (also stop/restart)
+# `podman exec cote ...` gets a shell in the workspace.
 
 [Unit]
 Description=cote base dev container
 
 [Container]
-# <image>:<tag> -- set this to the image you actually run.
-# Default here is the cote base image; change it as needed.
-# Must stay a *fully-qualified* reference (registry/repo:tag) because
-# AutoUpdate below requires it.
+# Must stay a *fully-qualified* reference (registry/repo:tag): AutoUpdate
+# requires it.
 Image=quay.io/snugmo/cote:latest
 
-# Mark the image as updatable from the registry
-# (--label io.containers.autoupdate=registry). With the moving
-# latest tag, `podman auto-update --user` re-pulls it in place;
-# add --upgrade to have it restart this unit afterwards. Distro
-# packages sometimes bundle a podman-auto-update timer for doing
-# this on a schedule instead of manually.
+# Re-pull the image with `podman auto-update`; add --upgrade there to have
+# it restart this unit afterwards.
 AutoUpdate=registry
 
-# --name / --hostname
 ContainerName=cote
 HostName=cote
 
-# --userns  (rootless keep-id: map host 1000:1000 -> container 1000:1000)
+# Rootless keep-id: map host 1000:1000 -> container 1000:1000
 UserNS=keep-id:uid=1000,gid=1000
 
-# -w /projects
 WorkingDir=/projects
 
-# -v dev-projects:/projects   (named volume; reuses the existing one if present)
+# Named volumes: reuses existing ones, persists across container recreation.
 Volume=dev-projects:/projects
-# -v dev-home:/home/user      (named volume; persists config across upgrades)
 Volume=dev-home:/home/user
-# -v /var/tmp                 (anonymous volume; fresh each start, wiped with
-# the container). Keep /var/tmp off the container's overlay root: tools like
-# buildah that try to mount a nested overlayfs there get EINVAL from the
-# kernel (overlay-on-overlay is not allowed) and fail outright.
+# Anonymous volume: fresh each start. Keep /var/tmp off the container's
+# overlay root: tools like buildah that try to mount a nested overlayfs
+# there get EINVAL from the kernel (overlay-on-overlay is not allowed).
 Volume=/var/tmp
 
-# --tmpfs: fresh (wiped on every start) runtime dirs inside the container.
-# /run and /tmp keep volatile runtime state out of the image's overlay
-# (and out of the named volumes), and /run/user/1000 plus the matching
-# XDG_RUNTIME_DIR env give anything that expects a proper XDG runtime
-# dir (dbus, agents, socket-hungry tools) one.
-# notmpcopyup stops podman copying files out of the image into the tmpfs
-# before the mount, so each mount cleanly shadows its parent directory.
-# Every mount is size-capped and nosuid,nodev. Only /run/user/1000 keeps :U
-# -- chowned to the container user (1000:1000) and private at mode=0700 for
-# agent sockets; /tmp stays world-writable with the sticky-bit mode=1777
-# that matches the host /tmp, and /run stays root-owned at mode=755.
+# Fresh runtime dirs inside the container, size-capped and nosuid,nodev;
+# notmpcopyup makes each mount cleanly shadow its parent directory.
+# /run/user/1000 is :U (chowned to the container user, private 0700) for
+# agent sockets; /tmp is world-writable sticky (1777) like the host /tmp.
 Tmpfs=/tmp:notmpcopyup,rw,mode=1777,size=1g,nosuid,nodev
 
 Tmpfs=/run:notmpcopyup,rw,size=64m,mode=755,nosuid,nodev
 Tmpfs=/run/user/1000:notmpcopyup,U,rw,size=64m,mode=0700,nosuid,nodev
 Environment=XDG_RUNTIME_DIR=/run/user/1000
 
-# The XDG base directories, spelled out at their spec defaults. Tools that
-# honor them (JetBrains Toolbox/IDEs, among others) then see the same paths
-# a shell does, and one place to repoint them if a directory ever has to move.
-# XDG_STATE_HOME is the home for logs/history/recent-files style state.
+# XDG base directories at their spec defaults, so tools that honor them
+# (JetBrains Toolbox/IDEs, among others) see the same paths a shell does.
 Environment=XDG_CONFIG_HOME=/home/user/.config
 Environment=XDG_DATA_HOME=/home/user/.local/share
 Environment=XDG_CACHE_HOME=/home/user/.cache
@@ -88,37 +52,26 @@ Environment=XDG_STATE_HOME=/home/user/.local/state
 Environment=XDG_CONFIG_DIRS=/etc/xdg
 Environment=XDG_DATA_DIRS=/usr/local/share:/usr/share
 
-# -e TERM -e COLORTERM
-# A *user* service is started by the `systemd --user` daemon, which has NO shell
-# environment (no TERM/COLORTERM), so a pass-through `Environment=TERM` would be
-# empty and useless here. Hardcode the two values that give color support in
-# `podman exec` without needing to add -e to the exec line.
+# The `systemd --user` daemon has no shell environment, so a pass-through
+# Environment=TERM would be empty; hardcode the values that give color
+# support in `podman exec`.
 Environment=TERM=xterm-256color
 Environment=COLORTERM=truecolor
 
-# Lifecycle flags: Quadlet *always* appends to the generated `podman run`:
-#     --replace --rm --cgroups=split --sdnotify=conmon -d
-#   * --replace : if a previous `cote` container is still around (e.g. a
-#                 failed stop), it is removed and recreated on start.
-#                 Note that a container with a *different* name (such as an
-#                 older manually-created `dev-llm`) is NOT touched; remove
-#                 it yourself (`podman rm dev-llm`) once cote is running --
-#                 the dev-projects / dev-home *named* volumes are shared, so
-#                 all data carries over.
-#   * --rm / -d / --sdnotify=conmon : clean, systemd-managed start/stop
-#                 (conmon reports readiness to systemd; the container is
-#                 removed on stop, and named volumes are left untouched).
-# Put any extra `podman run` flags you need here (escape hatch):
+# Quadlet appends --replace --rm --cgroups=split --sdnotify=conmon -d to
+# the generated podman run. --replace removes and recreates a leftover
+# `cote` container on start; a container with a *different* name is NOT
+# touched (remove it yourself — the named volumes are shared, so data
+# carries over). Escape hatch for extra podman flags:
 #PodmanArgs=--log-level=warning
 
 [Service]
-# Restart only on a crash; a clean `systemctl stop` stays stopped.
-# Use Restart=always if you want it to respawn on any exit.
+# A clean `systemctl stop` stays stopped; use Restart=always to respawn
+# on any exit.
 Restart=on-failure
-# Give the initial image pull headroom (10 min). Safe to drop once it is cached.
 TimeoutStartSec=600
 
 [Install]
-# For a *user* unit, start at login. default.target is the user-level target
-# (the system-level multi-user.target does not exist in a user manager):
+# For a *user* unit: default.target is the user-level target (the system
+# multi-user.target does not exist in a user manager).
 WantedBy=default.target
