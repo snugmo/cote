@@ -1,48 +1,8 @@
 name: Publish
 
-# Build and publish the cote images to the configured registry (quay.io)
-# as multi-arch manifests (linux/amd64 + linux/arm64).
-#
-# All images are published to the single <registry>/<namespace>/cote repo;
-# extension images are distinguished by a tag suffix:
-#   base image       (base-image/)          <v> (= <v>-base), latest, latest-base
-#   Pi coding agent  (extensions/pi)        <v>-pi,           latest-pi
-#   PiG coding agent (extensions/pi-in-go)  <v>-pi-in-go,     latest-pi-in-go
-#   Xpra desktop     (extensions/xpra)      <v>-xpra,         latest-xpra
-#
-# Triggers:
-#   - push of a release tag (vX.Y.Z): publishes <v> (same image as <v>-base)
-#     and <v>-<ext> for each extension, and moves the latest / latest-base /
-#     latest-<ext> pointers.
-#   - manual workflow_dispatch: publishes the version from the input (default:
-#     git describe, e.g. 0.38.0-3-gabc123) without touching latest, so dev
-#     builds never clobber a release pointer.
-#
-# Variables:
-#   REGISTRY_SERVER     quay.io
-#   REGISTRY_NAMESPACE  snugmo
-#
-# Secrets:
-#   REGISTRY_USERNAME   quay.io robot account name
-#   REGISTRY_PASSWORD   quay.io robot token (write access to the cote repo)
-#
-# Strategy: each arch is built natively on a matching GitHub-hosted runner
-# (no qemu cross-emulation, so the dnf-heavy base stage runs at native
-# speed), pushes a per-arch tag (<v>-base-<arch> / <v>-<ext>-<arch>), and a
-# final job merges the two per-arch images into the multi-arch manifest
-# with `docker buildx imagetools create`. Extension images pull the
-# matching per-arch base tag, so they only depend on the base builds.
-#
-# Notes:
-#   - ARM64 GitHub-hosted runners are free for public repos; for private
-#     repos they require ARM billing/credits (or a Team/Enterprise plan).
-#   - provenance/sbom attestations are disabled: attestation manifests
-#     complicate imagetools merging and consumer tooling.
-#   - The Containerfiles must stay buildable by both buildah (local dev)
-#     and BuildKit (this workflow) — they share one file.
-#   - build-push-action v7 does not split the build-args input on commas, so
-#     build args are written one per line; a comma-joined one-liner would be
-#     passed to buildx as a single garbled --build-arg and break FROM parsing.
+# Build and publish the cote images (base + extensions, tag-suffixed) to
+# quay.io as multi-arch manifests. Each arch builds natively; a final job
+# merges the per-arch tags with buildx imagetools. Rationale: AGENTS.md.
 
 on:
   push:
@@ -130,9 +90,8 @@ jobs:
           provenance: false
           sbom: false
           tags: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote:${{ needs.meta.outputs.version }}-base-${{ matrix.arch }}
-          # One KEY=VALUE per line: build-push-action v7 passes build-args
-          # through without comma splitting, so a comma-joined string would be
-          # handed to buildx as a single garbled build arg.
+          # One KEY=VALUE per line: build-push-action v7 does not split
+          # build-args on commas (a joined string would garble FROM parsing).
           build-args: |
             VERSION=${{ needs.meta.outputs.version }}
             REVISION=${{ github.sha }}
@@ -217,9 +176,8 @@ jobs:
           provenance: false
           sbom: false
           tags: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote:${{ needs.meta.outputs.version }}-${{ matrix.suffix }}-${{ matrix.arch }}
-          # One KEY=VALUE per line (see build-base above); BASE_IMAGE is the
-          # per-arch base tag built by build-base, resolved by the Containerfile's
-          # FROM ${BASE_IMAGE}.
+          # One KEY=VALUE per line (see build-base above). BASE_IMAGE is the
+          # per-arch base tag built by build-base.
           build-args: |
             BASE_IMAGE=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote:${{ needs.meta.outputs.version }}-base-${{ matrix.arch }}
             VERSION=${{ needs.meta.outputs.version }}
