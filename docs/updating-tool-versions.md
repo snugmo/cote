@@ -84,7 +84,7 @@ Then update both `--checksum=sha256:…` values in the tool's two download stage
 The full release flow, in order:
 
 1. Commit tool bumps one at a time (see [Commit Conventions](../AGENTS.md#commit-conventions)), one commit per tool, never batched.
-2. Sync docs: the `Toolchain includes` bullet in the Base Image section of [AGENTS.md](../AGENTS.md) and the `## Toolchain` table in [README.md](../README.md) must match the Containerfile.
+2. Sync docs: the `Toolchain includes` bullet in the Facts section of [docs/base-image.md](base-image.md) and the `## Toolchain` table in [README.md](../README.md) must match the Containerfile.
 3. Bump the image references in `.devfile.yaml` and in [AGENTS.md](../AGENTS.md) → *Self-hosting Devfile* to the new tag, in one commit.
 4. Tag the final HEAD: `git tag vN.N.N`. The image tag derives from `git describe --tags --always --dirty` (with the leading `v` stripped and a `-base` suffix), so the tag must exist and the tree must be clean at build time, or the image tag gets a `-dirty` suffix.
 5. Build and push: `./base-image/build.sh push` → `quay.io/snugmo/cote:<tag>-base`.

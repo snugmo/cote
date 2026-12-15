@@ -76,7 +76,7 @@ tar -xzf tool.tar.gz -C /usr/local/bin <bin>
 
 ### 5. Sync the docs (all surfaces)
 
-1. The **`Toolchain includes`** bullet in [AGENTS.md](../AGENTS.md) (Base Image section) and the **`Toolchain`** bullet / `**LSP servers**` / `**Linters & formatters**` tables in [README.md](../README.md).
+1. The **`Toolchain includes`** bullet in [docs/base-image.md](base-image.md) (Facts section) and the **`Toolchain`** bullet / `**LSP servers**` / `**Linters & formatters**` tables in [README.md](../README.md).
 2. The **Per-Tool Lookup Commands** table in [updating-tool-versions.md](updating-tool-versions.md): add a row for the new `ARG <TOOL>_VERSION` with a minimal-output lookup command.
 3. Note when the binary name differs from the package name (`fj`/forgejo-cli) so future lookups use the right name.
 
