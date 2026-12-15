@@ -1,6 +1,6 @@
 # Updating Base Image Tool Versions
 
-> **On-demand playbook** — read when bumping a pinned tool to a newer upstream release. The base image pins ~24 binary tools, either as `ARG *_VERSION` values or as image tags/digests (cosign, curlimages/curl, oven/bun).
+> **On-demand playbook** — read when bumping a pinned tool to a newer upstream release. The base image pins ~29 binary tools, either as `ARG *_VERSION` values or as image tags/digests (cosign, curlimages/curl, oven/bun).
 
 To update everything to the latest upstream releases:
 
@@ -28,6 +28,10 @@ These apply whenever an agent session needs network access — both for version 
 | oven/bun digest           | download `https://hub.docker.com/v2/repositories/oven/bun/tags/latest`, then `jq -r .digest`                                                                               |
 | `GO_VERSION`              | no GitHub releases; download `https://go.dev/dl/?mode=json`, then `jq -r '.[0].version'` (strip the `go` prefix) (hash pinned in ADD; recompute on bump)                   |
 | `GOVULNCHECK_VERSION`     | `go list -m -versions golang.org/x/vuln` (drop the `v`); `gh api repos/golang/vuln/releases/latest` reports a stale `v1.1.4` — the module proxy is authoritative           |
+| `GOPLS_VERSION`           | `go list -m -versions golang.org/x/tools/gopls` (strip the `gopls/v` tag prefix; the pin is the bare version)                                                              |
+| `GOLANGLINT_LSP_VERSION`  | `gh api repos/nametake/golangci-lint-langserver/releases/latest --jq .tag_name` (no `v` prefix)                                                                            |
+| `GOLANGLINT_VERSION`      | `gh api repos/golangci/golangci-lint/releases/latest --jq .tag_name` (no `v` prefix; the module path needs the `/v2` suffix)                                               |
+| `ACTIONLINT_VERSION`      | `gh api repos/rhysd/actionlint/releases/latest --jq .tag_name` (no `v` prefix)                                                                                             |
 | `UV_VERSION`              | `gh api repos/astral-sh/uv/releases/latest --jq .tag_name` (no `v` prefix) (hash pinned in ADD; recompute on bump)                                                         |
 | `FJ_VERSION`              | download `https://codeberg.org/api/v1/repos/forgejo-contrib/forgejo-cli/releases/latest`, then `jq -r .tag_name`                                                           |
 | `GH_VERSION`              | `gh api repos/cli/cli/releases/latest --jq .tag_name` (hash pinned in ADD; recompute on bump)                                                                              |
