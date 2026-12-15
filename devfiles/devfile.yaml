@@ -1,15 +1,6 @@
-# Generic DevWorkspaces workspace definition
-# References the base dev image and provides extension points for IDEs and
-# project-specific tools.
-#
-# Usage:
-#   1. Build & push the base image:  ./base-image/build.sh push
-#   2. Update the image reference below to match your registry
-#   3. Apply to your cluster:  kubectl apply -f devfile.yaml
-#   4. Or import via the DevWorkspaces dashboard
-#
-# IDEs (VS Code, Eclipse Che, etc.) should be added as separate components,
-# not baked into the base image. See the `ide` component placeholder below.
+# Generic DevWorkspaces workspace definition. IDEs are added as separate
+# components, not baked into the base image — see the placeholder below.
+# Usage: ./base-image/build.sh push, then kubectl apply -f devfile.yaml
 
 schemaVersion: 2.2.0
 
@@ -26,9 +17,7 @@ projects:
     clonePath: "{{.ProjectsRoot}}/{{.ProjectName}}"
 
 components:
-  # ------------------------------------------------------------------
   # Primary container — base dev toolchain image
-  # ------------------------------------------------------------------
   - name: tools
     container:
       image: "quay.io/snugmo/cote:latest-base"
@@ -43,12 +32,7 @@ components:
         - name: tools-local
           path: /home/user/.local
 
-  # ------------------------------------------------------------------
-  # IDE component placeholder
-  # Uncomment and configure one of the following for your preferred IDE.
-  # IDEs are added as *separate* components, not in the base image.
-  # ------------------------------------------------------------------
-
+  # IDE component placeholder: uncomment and configure your preferred IDE.
   # VS Code (Eclipse Che plugin)
   # - name: vscode
   #   container:
@@ -61,9 +45,7 @@ components:
   #         attributes:
   #           type: main
 
-  # ------------------------------------------------------------------
   # Persistent volumes
-  # ------------------------------------------------------------------
   - name: tools-cache
     volume:
       size: 5Gi
