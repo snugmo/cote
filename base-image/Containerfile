@@ -16,6 +16,9 @@
 ARG TARGETARCH
 # Pinned tool versions for the per-arch download stages (overridable at build)
 ARG GO_VERSION=1.27.5
+# govulncheck is pinned, not @latest: v1.1.4 pulls x/tools@v0.29.0, whose SSA
+# builder panics under Go 1.27 at scan time. Bump with GO_VERSION.
+ARG GOVULNCHECK_VERSION=1.11.0
 ARG UV_VERSION=0.13.15
 ARG GH_VERSION=2.107.0
 ARG KUBECTL_LINSTOR_VERSION=0.3.2
@@ -243,6 +246,7 @@ FROM go-download-${TARGETARCH} AS go-download
 
 FROM downloader AS go-install
 ARG GO_VERSION
+ARG GOVULNCHECK_VERSION
 ENV GO_VERSION=${GO_VERSION} \
     GOPATH=/go \
     PATH=/go/bin:/opt/go/bin:$PATH
@@ -250,14 +254,17 @@ ENV GO_VERSION=${GO_VERSION} \
 COPY --from=go-download /download/go.tar.gz /download/go.tar.gz
 RUN tar -C /opt -xzf /download/go.tar.gz
 
-# Go tools intentionally track latest module versions via @latest
+# Go tools track latest module versions via @latest, except govulncheck:
+# its @latest has resolved to a release whose x/tools dependency panics under
+# the pinned Go, and `releases/latest` on GitHub disagrees with the module
+# proxy (v1.1.4 vs v1.11.0), so the resolved version is not reliably auditable.
 # hadolint ignore=DL3062
 RUN mkdir -p $GOPATH/bin && \
     go install golang.org/x/tools/gopls@latest && \
     go install github.com/nametake/golangci-lint-langserver@latest && \
     # golangci-lint v2+ is a /v2 module; the path suffix is required or @latest silently resolves to the old v1 line
     go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest && \
-    go install golang.org/x/vuln/cmd/govulncheck@latest && \
+    go install golang.org/x/vuln/cmd/govulncheck@v${GOVULNCHECK_VERSION} && \
     go install github.com/rhysd/actionlint/cmd/actionlint@latest && \
     rm -rf $GOPATH/pkg
 
