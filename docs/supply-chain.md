@@ -1,19 +1,20 @@
-# Supply-chain integrity plan
+# Supply-chain integrity
 
-Goal: make the `cote` publish pipeline a reference example of software
-supply-chain integrity — signed, attested, and independently verifiable
-images — something we can show proudly. This plan is implemented
-commit-by-commit; each step lands green before the next.
+How the `cote` publish pipeline establishes software supply-chain
+integrity — signed, attested, and independently verifiable images — and
+how to verify a release. The model is **SLSA Build L2**, mirroring the
+[`../flue`](https://github.com/snugmo/flue) reference workflow.
 
-## Where we are today
+## Starting point (before this work)
 
-`.github/workflows/publish.yaml` builds the base image and the three
-extensions per-arch, pushes per-arch tags to quay.io, and merges them
-into multi-arch manifests with `docker buildx imagetools create`. It has
+`.github/workflows/publish.yaml` built the base image and the three
+extensions per-arch, pushed per-arch tags to quay.io, and merged them
+into multi-arch manifests with `docker buildx imagetools create` — with
 **no signing, no attestations, no SBOMs, and no post-publish
-verification**, and it references third-party actions by **mutable major
-tags** (`@v7`, `@v4`). Anyone who pulls `quay.io/snugmo/cote` has no
-cryptographic way to confirm it came from this repo.
+verification**, and third-party actions referenced by **mutable major
+tags** (`@v7`, `@v4`). Anyone who pulled `quay.io/snugmo/cote` had no
+cryptographic way to confirm it came from this repo. The work below
+closed that gap.
 
 The reference implementation is [`../flue`](https://github.com/snugmo/flue)
 (`.github/workflows/release.yaml` + `docs/slsa.md`), which is at
@@ -101,9 +102,9 @@ against flue's existing pins. Re-resolve on any re-pin.
 > (`cbc3886…`); flue's pinned `dfcb83b…` is the audited one and is what
 > we pin. This is precisely the mutable-tag hazard SHA-pinning removes.
 
-## Commit sequence
+## How it was built (commit sequence)
 
-Each commit is logically contained and leaves the workflow valid.
+Each step was a logically contained commit that left the workflow valid.
 
 1. **🔒 ci: pin every action to a commit SHA and drop checkout
    credentials.** Pure refactor — no behavior change. Pin all existing
@@ -134,6 +135,48 @@ Each commit is logically contained and leaves the workflow valid.
    new signing/attestation/verify flow in `docs/base-image.md` and the
    AGENTS.md CI section, and add consumer-facing verify commands. This
    doc sync is part of the change, per the repo's own discipline.
+
+## Verifying a release (consumer-facing)
+
+A customer can confirm an image came from this repo's `Publish` workflow
+and inspect its contents. Substitute the tag (e.g. `0.47.0`) and the
+image you pulled.
+
+**Signature** (cosign, keyless — pins the signing workflow identity):
+
+```sh
+cosign verify \
+  --certificate-identity \
+    "https://github.com/snugmo/cote/.github/workflows/publish.yaml@refs/tags/v0.47.0" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  --recursive \
+  quay.io/snugmo/cote:0.47.0-base
+```
+
+`--recursive` checks the manifest list and each per-arch child.
+
+**Provenance + SBOM** (GitHub attestation store — no registry access
+needed beyond the digest):
+
+```sh
+# Resolve the digest the tag points at, then verify both predicates.
+gh attestation verify \
+  oci://quay.io/snugmo/cote@sha256:<list-digest> \
+  --repo snugmo/cote \
+  --signer-workflow snugmo/cote/.github/workflows/publish.yaml \
+  --predicate-type https://slsa.dev/provenance/v1
+
+gh attestation verify \
+  oci://quay.io/snugmo/cote@sha256:<child-digest> \
+  --repo snugmo/cote \
+  --signer-workflow snugmo/cote/.github/workflows/publish.yaml \
+  --predicate-type https://cyclonedx.org/bom
+```
+
+The SBOM predicate binds to each per-arch **child** digest (that is where
+the SBOM attestations are attached), so resolve a child digest — not the
+list — for the SBOM check. The `verify` job in the workflow runs exactly
+these checks on every release and fails the release on any mismatch.
 
 ## Out of scope / future work
 

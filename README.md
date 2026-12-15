@@ -135,7 +135,8 @@ podman exec -ti -e TERM -e COLORTERM cote "${SHELL}"
 - Extensions keep the base lean while enabling agent-ready workspaces when needed.
 - Workspace containers run as non-root (UID 1000).
 - All binary downloads are verified as far as possible: where upstreams publish SHA-256s, the download itself is an `ADD --checksum=sha256:…` in the Containerfile; otherwise cosign signatures or SLSA provenance — not all upstreams provide cryptographic signatures.
+- Published images are signed and attested (SLSA Build L2): release images carry a Sigstore keyless signature, SLSA build-provenance and CycloneDX SBOM attestations, and a post-release job re-verifies them. See [docs/supply-chain.md](docs/supply-chain.md) for the model and the commands to verify a release yourself.
 
 ## Details
 
-See [AGENTS.md](AGENTS.md) for conventions, commands, and gotchas.
+See [AGENTS.md](AGENTS.md) for conventions, commands, and gotchas. Supply-chain model and consumer verify commands: [docs/supply-chain.md](docs/supply-chain.md).
