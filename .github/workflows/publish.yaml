@@ -99,6 +99,10 @@ jobs:
           file: ./base-image/Containerfile
           platforms: linux/${{ matrix.arch }}
           push: true
+          # Attestations are emitted explicitly in merge-base (against the
+          # pushed digests, resolved there from the per-arch tags), not by
+          # build-push-action: a build-time attestation manifest would
+          # complicate the imagetools merge.
           provenance: false
           sbom: false
           tags: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote:${{ needs.meta.outputs.version }}-base-${{ matrix.arch }}
@@ -113,7 +117,18 @@ jobs:
     name: Publish base manifest
     needs: [meta, build-base]
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 30
+    # Signing and attestation need an OIDC token (Sigstore cert mint +
+    # actions/attest) and write access to the registry (signatures and
+    # registry-pushed attestations are OCI artifacts in the image repo).
+    # Attestations also persist to GitHub's attestation store.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      # The merged manifest-list digest, for the verify job.
+      digest: ${{ steps.merge.outputs.digest }}
     steps:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -122,6 +137,7 @@ jobs:
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
       - name: Create multi-arch manifest
+        id: merge
         run: |
           image="${REGISTRY}/${NAMESPACE}/cote"
           version="${{ needs.meta.outputs.version }}"
@@ -135,6 +151,114 @@ jobs:
             "${latest[@]}" \
             "${image}:${version}-base-amd64" \
             "${image}:${version}-base-arm64"
+          # Resolve the merged list digest from the registry tag (not the
+          # create step's stdout, which is progress output). This is the
+          # digest the release tag and latest-base point at.
+          digest="$(docker buildx imagetools inspect "${image}:${version}-base" | awk '/^Digest:/{print $2}')"
+          if [ -z "$digest" ] || [ "$digest" = "null" ]; then
+            echo "::error::could not resolve the merged digest for ${image}:${version}-base"
+            exit 1
+          fi
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+      # Resolve each per-arch child digest from its published tag, so the
+      # per-arch SBOM and provenance attestations bind to the exact child
+      # manifests the list was built from.
+      - name: Resolve per-arch digests
+        id: arches
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: |
+          image="${REGISTRY}/${NAMESPACE}/cote"
+          version="${{ needs.meta.outputs.version }}"
+          for arch in amd64 arm64; do
+            d="$(docker buildx imagetools inspect "${image}:${version}-base-${arch}" | awk '/^Digest:/{print $2}')"
+            if [ -z "$d" ] || [ "$d" = "null" ]; then
+              echo "::error::could not resolve ${image}:${version}-base-${arch}"
+              exit 1
+            fi
+            echo "digest_${arch}=${d}" >> "$GITHUB_OUTPUT"
+          done
+      # The release-only signing/attestation block. Gated on is-release so
+      # a workflow_dispatch dev build never touches a release-grade
+      # provenance record or signature.
+      - name: Install cosign
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Generate the SBOM (syft, amd64)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}
+          format: cyclonedx-json
+          artifact-name: cote-base-amd64.cdx.json
+          output-file: cote-base-amd64.cdx.json
+      - name: Generate the SBOM (syft, arm64)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}
+          format: cyclonedx-json
+          artifact-name: cote-base-arm64.cdx.json
+          output-file: cote-base-arm64.cdx.json
+      # SLSA build provenance: one per per-arch child and one for the
+      # merged list, signed with this workflow's OIDC identity, stored in
+      # GitHub's attestation store and pushed to the registry next to each
+      # manifest.
+      - name: Attest the amd64 image (SLSA provenance)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_amd64 }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the arm64 image (SLSA provenance)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_arm64 }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the manifest list (SLSA provenance)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.merge.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      # SBOM attestations bind each per-arch image digest to its
+      # CycloneDX component list (predicate type https://cyclonedx.org/bom).
+      - name: Attest the amd64 image SBOM
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_amd64 }}
+          sbom-path: ${{ github.workspace }}/cote-base-amd64.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the arm64 image SBOM
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_arm64 }}
+          sbom-path: ${{ github.workspace }}/cote-base-arm64.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      # Sigstore keyless signature on the merged list. --recursive signs
+      # the list digest AND each per-arch child, so a per-arch cosign
+      # verify (resolving to a child digest) matches as well as the
+      # umbrella verify against the release tag.
+      - name: Sign the image (Sigstore keyless)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes --recursive \
+            "${REGISTRY}/${NAMESPACE}/cote@${{ steps.merge.outputs.digest }}"
 
   build-ext:
     name: Build cote:${{ matrix.suffix }} (${{ matrix.arch }})
@@ -202,7 +326,12 @@ jobs:
     name: Publish cote:${{ matrix.suffix }} manifest
     needs: [meta, build-ext]
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 30
+    # Same signing/attestation permissions as merge-base (see there).
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -215,6 +344,7 @@ jobs:
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
       - name: Create multi-arch manifest
+        id: merge
         run: |
           image="${REGISTRY}/${NAMESPACE}/cote"
           version="${{ needs.meta.outputs.version }}"
@@ -228,3 +358,93 @@ jobs:
             "${latest[@]}" \
             "${image}:${version}-${suffix}-amd64" \
             "${image}:${version}-${suffix}-arm64"
+          digest="$(docker buildx imagetools inspect "${image}:${version}-${suffix}" | awk '/^Digest:/{print $2}')"
+          if [ -z "$digest" ] || [ "$digest" = "null" ]; then
+            echo "::error::could not resolve the merged digest for ${image}:${version}-${suffix}"
+            exit 1
+          fi
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+      - name: Resolve per-arch digests
+        id: arches
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: |
+          image="${REGISTRY}/${NAMESPACE}/cote"
+          version="${{ needs.meta.outputs.version }}"
+          suffix="${{ matrix.suffix }}"
+          for arch in amd64 arm64; do
+            d="$(docker buildx imagetools inspect "${image}:${version}-${suffix}-${arch}" | awk '/^Digest:/{print $2}')"
+            if [ -z "$d" ] || [ "$d" = "null" ]; then
+              echo "::error::could not resolve ${image}:${version}-${suffix}-${arch}"
+              exit 1
+            fi
+            echo "digest_${arch}=${d}" >> "$GITHUB_OUTPUT"
+          done
+      - name: Install cosign
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Generate the SBOM (syft, amd64)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}
+          format: cyclonedx-json
+          artifact-name: cote-${{ matrix.suffix }}-amd64.cdx.json
+          output-file: cote-${{ matrix.suffix }}-amd64.cdx.json
+      - name: Generate the SBOM (syft, arm64)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}
+          format: cyclonedx-json
+          artifact-name: cote-${{ matrix.suffix }}-arm64.cdx.json
+          output-file: cote-${{ matrix.suffix }}-arm64.cdx.json
+      - name: Attest the amd64 image (SLSA provenance)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_amd64 }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the arm64 image (SLSA provenance)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_arm64 }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the manifest list (SLSA provenance)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.merge.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the amd64 image SBOM
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_amd64 }}
+          sbom-path: ${{ github.workspace }}/cote-${{ matrix.suffix }}-amd64.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the arm64 image SBOM
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote
+          subject-digest: ${{ steps.arches.outputs.digest_arm64 }}
+          sbom-path: ${{ github.workspace }}/cote-${{ matrix.suffix }}-arm64.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Sign the image (Sigstore keyless)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes --recursive \
+            "${REGISTRY}/${NAMESPACE}/cote@${{ steps.merge.outputs.digest }}"
