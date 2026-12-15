@@ -3,6 +3,13 @@ name: Publish
 # Build and publish the cote images (base + extensions, tag-suffixed) to
 # quay.io as multi-arch manifests. Each arch builds natively; a final job
 # merges the per-arch tags with buildx imagetools. Rationale: AGENTS.md.
+#
+# Every action is pinned to a commit SHA (the tag it came from is kept in
+# a trailing comment): a mutable tag on a third-party repo is a
+# supply-chain hole, and the SHAs make each release auditable down to the
+# exact action code that ran. Re-pinning is a deliberate, reviewed change.
+# The checkouts use persist-credentials: false — no job pushes to the git
+# remote, so the GITHUB_TOKEN never sits in .git/config.
 
 on:
   push:
@@ -34,9 +41,12 @@ jobs:
       version: ${{ steps.resolve.outputs.version }}
       is-release: ${{ steps.resolve.outputs.is-release }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          # No job pushes to the git remote, so the GITHUB_TOKEN never
+          # needs to sit in .git/config inside the workspace.
+          persist-credentials: false
       - id: resolve
         env:
           DISPATCH_VERSION: ${{ inputs.version }}
@@ -72,16 +82,18 @@ jobs:
           - arch: arm64
             runner: ubuntu-26.04-arm
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: stamp
         run: echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ./base-image
           file: ./base-image/Containerfile
@@ -103,8 +115,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.REGISTRY_USERNAME }}
@@ -158,16 +170,18 @@ jobs:
             arch: arm64
             runner: ubuntu-26.04-arm
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: stamp
         run: echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ matrix.dir }}
           file: ${{ matrix.dir }}/Containerfile
@@ -194,8 +208,8 @@ jobs:
       matrix:
         suffix: [pi, pi-in-go, xpra]
     steps:
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.REGISTRY_USERNAME }}
