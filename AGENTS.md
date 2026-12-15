@@ -18,6 +18,8 @@ extensions/
 devfiles/
   devfile.yaml         # Generic workspace template (Devfile schema 2.2.0)
 .devfile.yaml          # Self-hosting devfile — opens this repo as a workspace
+quadlet/
+  cote.container       # Quadlet unit running the base image as a user systemd service
 docs/                  # On-demand reference docs — read when relevant (see below)
 ```
 
@@ -59,7 +61,7 @@ Build overrides: `DEV_VERSION=`, `DEV_IMAGE_NAME=`, `DEV_REGISTRY=`, `DEV_JOBS=`
 ### Self-hosting Devfile (`.devfile.yaml`)
 
 - Opens this repository itself as a DevWorkspaces workspace.
-- References the pre-built base image at `quay.io/snugmo/cote:0.46.0-base` (bump the tag when a new base image is released).
+- References the pre-built base image at `quay.io/snugmo/cote:0.47.0-base` (bump the tag when a new base image is released).
 
 ### Build Script (`base-image/build.sh`)
 
@@ -71,7 +73,7 @@ Build overrides: `DEV_VERSION=`, `DEV_IMAGE_NAME=`, `DEV_REGISTRY=`, `DEV_JOBS=`
 
 - Publishes the base image and all three extensions to the single `quay.io/snugmo/cote` repo as multi-arch manifests (linux/amd64 + linux/arm64); extension images are distinguished by a tag suffix (`-pi`, `-pi-in-go`, `-xpra`). Each arch builds natively on a matching GitHub-hosted runner, pushes a per-arch tag (`<v>-base-<arch>` / `<v>-<ext>-<arch>`), and a final job merges them with `docker buildx imagetools create`.
 - Triggers: a `vX.Y.Z` tag push (publishes `<v>` — the same image as `<v>-base` — and `<v>-<ext>` for each extension, and moves `latest` / `latest-base` / `latest-<ext>`) and manual workflow_dispatch runs (git-describe version, does not touch the `latest` pointers).
-- Requires the secrets `REGISTRY_SERVER`, `REGISTRY_NAMESPACE`, `REGISTRY_USERNAME`, `REGISTRY_PASSWORD` (a quay.io robot account with write access to the `cote` image repo; all images — base and extensions — publish there, extensions distinguished by tag suffix).
+- Requires the repository **variables** `REGISTRY_SERVER` (`quay.io`) and `REGISTRY_NAMESPACE` (`snugmo`), and the **secrets** `REGISTRY_USERNAME`, `REGISTRY_PASSWORD` (a quay.io robot account with write access to the `cote` image repo; all images — base and extensions — publish there, extensions distinguished by tag suffix).
 - All four Containerfiles lead with `# syntax=docker/dockerfile:1`, which tells BuildKit to pull the latest stable Dockerfile frontend (newer than its bundled default) so the parser is new enough for `COPY --link`. buildah (local `build.sh`) ignores the directive and uses its own parser, so the same file must stay buildable by both — keep it free of tool-specific syntax; `COPY --link` is the one shared extension both parsers accept.
 
 ### Extensions (`extensions/`)
