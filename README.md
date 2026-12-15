@@ -67,6 +67,7 @@ It provides the shell, tools, and context your agents need to work.
 | [hadolint](https://github.com/hadolint/hadolint)           | Dockerfile                                        | `Dockerfile`, `Containerfile`, `.dockerfile`  |
 | [actionlint](https://github.com/rhysd/actionlint)          | GitHub Actions workflows                          | `.yml`, `.yaml`                               |
 | [golangci-lint](https://github.com/golangci/golangci-lint) | Go                                                | `.go`                                         |
+| [govulncheck](https://github.com/golang/vuln)              | Go                                                | `.go`                                         |
 | [eslint](https://github.com/eslint/eslint)                 | JavaScript, TypeScript                            | `.js`, `.jsx`, `.ts`, `.tsx`                  |
 | [prettier](https://github.com/prettier/prettier)           | JavaScript, TypeScript, JSON, YAML, Markdown, CSS | `.js`, `.ts`, `.json`, `.yaml`, `.md`, `.css` |
 | [pylint](https://github.com/pylint-dev/pylint)             | Python                                            | `.py`                                         |
