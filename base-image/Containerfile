@@ -1,17 +1,6 @@
 # syntax=docker/dockerfile:1
-# Base development environment image for DevWorkspaces Operator
-# Provides universal toolchain: compilers, package managers, shell utils, LSP servers
-# IDEs are excluded — they are added as separate Devfile components (e.g., Eclipse Che plugins)
-# NOTE: the syntax directive is read only by BuildKit (the CI publish pipeline).
-# buildah (local build.sh) ignores it and uses its own parser, which must itself
-# understand COPY --link — support for the flag landed in buildah after v1.32
-# (not yet supported in v1.32.0: buildah#5096). The dev environment ships buildah
-# 1.43.4, which handles it.
-#
-# Build strategy: per-arch download stages → parallel install stages → scratch artifact stages → final assembly.
-# Each toolchain installs to standard paths, then a FROM scratch stage captures
-# only the files needed. Final image assembles via single COPY --link per
-# toolchain (the flag is understood by both buildah and BuildKit).
+# Base development environment image for DevWorkspaces Operator (toolchain only,
+# no IDEs). Rationale: docs/base-image.md.
 
 ARG TARGETARCH
 # Pinned tool versions for the per-arch download stages (overridable at build)
@@ -39,16 +28,14 @@ ARG KUBECONFORM_VERSION=0.8.0
 ARG SIMPLEX_CHAT_VERSION=7.1.7
 ARG NONO_VERSION=0.83.0
 
-# Cosign binary from upstream image (defined first so downloader can reference it)
 FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
 
 # =============================================================================
 # DOWNLOADER — curl-only base for download-based install stages
 # =============================================================================
 FROM docker.io/curlimages/curl@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c AS downloader
-# Intermediate stage only: root needed to place cosign in /usr/local/bin for
-# verification steps. `root` (and `user` below) exist in every cote image, so
-# DL3066's host-resolution concern is a false positive here.
+# Root only in this intermediate stage, to place cosign for the verify steps;
+# both named users exist in every cote image, so DL3066 is a false positive.
 # hadolint ignore=DL3002,DL3066
 USER root
 COPY --from=cosign-bin /ko-app/cosign /usr/local/bin/cosign
@@ -58,13 +45,11 @@ COPY --from=cosign-bin /ko-app/cosign /usr/local/bin/cosign
 # =============================================================================
 FROM registry.fedoraproject.org/fedora:45 AS base
 
-# Set locale to C to avoid warnings about missing translations
 ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
 # Prevent interactive prompts during package installation
 ARG FORCE_NONINTERACTIVE=1
 
-# Base image tracks the Fedora 45 distro package set; per-package version pins are intentional out-of-scope
 # hadolint ignore=DL3041
 RUN mkdir -p /etc/yum.repos.d && \
     dnf install --setopt=install_weak_deps=false --nodocs --setopt=tsflags=nodocs -y \
@@ -72,56 +57,31 @@ RUN mkdir -p /etc/yum.repos.d && \
     # Reinstall shadow-utils to fix file caps on newuidmap, newgidmap
     dnf reinstall -y shadow-utils && \
     dnf install --setopt=install_weak_deps=false --nodocs --setopt=tsflags=nodocs -y \
-        # Base shell tools
         bc diffutils findutils lsof moreutils openssl patch procps time util-linux which \
-        # Build tools
         bison byacc clang clang-libs clang-tools-extra cmake flex gcc gcc-c++ gdb llvm make meson m4 ncurses-devel ninja-build \
-        # Protobuf
         protobuf protobuf-c protobuf-compiler protobuf-devel \
-        # Shells & editors
         bash bash-completion bash-color-prompt fish nano vim vim-default-editor zsh \
-        # Version control & collaboration
         git git-annex git-delta git-filter-repo git-lfs \
-        # HTTP & download tools
         curl openssh-clients openssh-server wget wget2 \
-        # Text processing & utilities
         bat gawk gettext jq less sed xmlstarlet xq xxd yq \
-        # Python ecosystem
         python3 python3-devel python3-pip python3-wheel \
-        # Rust
         rustup \
-        # Language servers & search tools
         fd-find file hadolint ripgrep shellcheck the_silver_searcher tree \
-        # Identity, encryption, integrity
         age ca-certificates gnupg2 gpgme gpgverify openssl3-devel openssl3-devel-engine sequoia-sop sequoia-sq \
-        # Misc dev utilities
         7zip cpio elfutils gzip rsync sqlite strace tar tmux unzip xdelta xz xxhash zip zstd \
-        # Network tools
         bind-utils bpftool grpcurl iproute iputils knot-utils net-tools nmap nmap-ncat oidc-agent-cli socat slirp4netns tcpdump \
-        # Markdown renderer
         glow \
-        # Image tools
         ImageMagick GraphicsMagick exif exiv2 librsvg2-tools libsixel-utils potrace \
-        # Container tools
         podman buildah skopeo bubblewrap bwrap-oci fuse-overlayfs \
-        # Docker CLI / BuildKit stack (CLI front-end plus buildkit, buildx, compose, container runtimes)
         docker-buildx docker-cli docker-buildkit docker-compose containerd crun runc rootlesskit tini-static catatonit \
-        # Kubernetes utilities
         kustomize helm kubernetes1.36-client awscli2 opentofu \
-        # Misc extras
         foot-terminfo kitty-terminfo \
     && dnf clean all \
-    # Keep /run and /tmp empty in the image: systemd's %post scriptlet runs
-    # `systemd-tmpfiles --create`, materializing every /usr/lib/tmpfiles.d
-    # entry -- empty runtime dirs in /run plus the X11 socket dirs in /tmp
-    # (.X11-unix and friends, from x11.conf) -- and dnf5 creates /run/dnf for
-    # its rpm transaction lock. Both are pure runtime state: wipe them in this
-    # same layer so they never enter it; anything that needs them (dnf's lock,
-    # X11 clients, the quadlet tmpfs mounts) recreates them on demand. The
-    # `|| true` tolerates /run/secrets and /run/.containerenv, which
-    # buildah/podman bind-mount into the build container -- those are
-    # build-time mounts, never image contents (verified via raw rootfs
-    # inspection of a published image).
+    # systemd's %post runs `systemd-tmpfiles --create`, materializing runtime
+    # dirs, and dnf5 creates /run/dnf for its rpm lock; both are pure runtime
+    # state, wiped in this same layer so they never enter the image.
+    # `|| true` tolerates the /run/secrets and /run/.containerenv build-time
+    # mounts that buildah/podman bind into the build container.
     && { rm -rf /run/* /run/.[!.]* /tmp/* /tmp/.[!.]* || true; }
 
 # Fedora 45 ships dnf5: the adoptium repo definition lands in
@@ -142,8 +102,7 @@ RUN dnf install --setopt=install_weak_deps=false --nodocs --setopt=tsflags=nodoc
         temurin-21-jdk \
         temurin-25-jdk \
     && dnf clean all \
-    # Same /run and /tmp wipe as the base dnf layer above -- this
-    # transaction recreates /run/dnf (dnf5's rpm lock dir).
+    # Same /run and /tmp wipe as above: this transaction recreates /run/dnf.
     && { rm -rf /run/* /run/.[!.]* /tmp/* /tmp/.[!.]* || true; }
 
 # Java env
@@ -163,8 +122,6 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then ARCH=x86_64; else ARCH=arm64; fi && \
     curl -fsSL "https://github.com/charmbracelet/crush/releases/download/v${CRUSH_VERSION}/crush_${CRUSH_VERSION}_Linux_${ARCH}.tar.gz" -o crush.tar.gz && \
     curl -fsSL "https://github.com/charmbracelet/crush/releases/download/v${CRUSH_VERSION}/checksums.txt" -o checksums.txt && \
     curl -fsSL "https://github.com/charmbracelet/crush/releases/download/v${CRUSH_VERSION}/checksums.txt.sigstore.json" -o checksums.txt.sigstore.json && \
-    # Crush releases moved from the meta repo's goreleaser workflow to a
-    # per-tag release workflow in the crush repo (0.98.1)
     cosign verify-blob \
       --certificate-identity 'https://github.com/charmbracelet/crush/.github/workflows/release.yml@refs/tags/v'"${CRUSH_VERSION}" \
       --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
@@ -725,14 +682,9 @@ COPY --from=nono-install /usr/local/bin/nono /usr/local/bin/
 # hadolint ignore=DL3007
 FROM base AS final
 
-# Assemble toolchains from artifact stages. Each artifact stage is FROM
-# scratch, so its root filesystem contains only that toolchain's files and
-# one root-merge COPY per stage is the complete merge. --link is understood
-# by both buildah and BuildKit; in BuildKit it still copies the stage data
-# rather than merging the snapshot (moby/buildkit#7375), which is fine at
-# release-build frequency. The final image itself is a full OS environment
-# (FROM base) — the scratch stages are an assembly device, not an
-# attack-surface reduction (docs/base-image.md).
+# Each artifact stage is FROM scratch, so one root-merge COPY per stage
+# captures exactly that toolchain's files; the scratch stages are an assembly
+# device, not attack-surface reduction (docs/base-image.md).
 # hadolint ignore=DL3067
 COPY --link --from=crush-artifacts / /
 # hadolint ignore=DL3067
@@ -778,11 +730,9 @@ COPY --link --from=simplex-chat-artifacts / /
 # hadolint ignore=DL3067
 COPY --link --from=nono-artifacts / /
 
-# Generate shell completions for CLI tools
 RUN mkdir -p /root/.local/share/forgejo-cli && \
     echo '{"hosts":{}}' > /root/.local/share/forgejo-cli/keys.json && \
     mkdir -p /etc/bash_completion.d /usr/share/fish/vendor_completions.d /usr/share/zsh/site-functions && \
-    # Bash completions
     for tool in cosign fj kubectl-cnpg herdr nono; do \
       $tool completion bash > "/etc/bash_completion.d/$tool" 2>/dev/null || true; \
     done && \
@@ -867,11 +817,6 @@ ENV PATH="/home/user/.local/bin:$PATH"
 # Default shell prompt prefix marking the cote container; override per-session with SHELL_PROMPT_PREFIX
 ENV SHELL_PROMPT_PREFIX="🏝️"
 WORKDIR /projects
-# Entrypoint: a small trampoline around catatonit (from podman). With no
-# command the container runs `catatonit -P` — a pause container that just
-# idles until stopped or exec'd into, with no child process in the process
-# tree. With a command, catatonit is the init that reaps its zombies and
-# forwards signals to it.
 COPY --chown=user:user --chmod=0755 <<-'EOT' /usr/local/bin/cote-entrypoint
 #!/bin/sh
 # cote-entrypoint: catatonit as pause container or reaping init.
