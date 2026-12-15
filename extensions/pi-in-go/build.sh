@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 # Build and optionally push the PiG (Pi in Go) extension image.
-# Usage:
-#   ./build.sh                          # Build only
-#   ./build.sh push                     # Build and push
-#   ./build.sh push <registry>          # Build and push to custom registry
+# Rationale: docs/extensions.md
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,11 +13,10 @@ usage() {
     printf '  ./build.sh push <registry>          # Build and push to registry\n'
 }
 
-# Configurable via environment or defaults
 REGISTRY="${DEV_REGISTRY:-quay.io/snugmo}"
 IMAGE_NAME="${DEV_IMAGE_NAME:-cote-pi-in-go}"
 VERSION="${DEV_VERSION:-$(git -C "$PROJECT_ROOT" describe --tags --always --dirty 2>/dev/null || echo 'latest')}"
-# Values for the org.opencontainers.image.* well-known labels (see Containerfile)
+# Values for the org.opencontainers.image.* labels
 REVISION="$(git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo 'unknown')"
 CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 TAG="${VERSION#v}"
@@ -47,8 +43,8 @@ elif [[ -n "${1:-}" ]]; then
     exit 2
 fi
 
-# BASE_IMAGE is computed here, after arg parsing, so a registry passed as the
-# second argument applies to the base image reference as well.
+# Computed after arg parsing so a registry passed as the second argument
+# applies to the base image reference too.
 BASE_IMAGE="${DEV_BASE_IMAGE:-${REGISTRY}/cote:${TAG}-base}"
 
 FULL_IMAGE="${REGISTRY}/${IMAGE_NAME}:${TAG}"
@@ -61,7 +57,6 @@ printf 'Full ref:  %s\n' "${FULL_IMAGE}"
 printf 'Base:      %s\n' "${BASE_IMAGE}"
 printf '\n'
 
-# Build
 printf '>> Building %s ...\n' "${FULL_IMAGE}"
 buildah build \
     --isolation chroot \
@@ -78,7 +73,6 @@ buildah build \
 
 printf '>> Build complete: %s\n' "${FULL_IMAGE}"
 
-# Push (optional)
 if $PUSH; then
     printf '\n'
     printf '>> Pushing %s ...\n' "${FULL_IMAGE}"

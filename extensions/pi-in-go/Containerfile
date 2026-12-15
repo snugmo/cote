@@ -1,15 +1,6 @@
 # syntax=docker/dockerfile:1
-# PiG (Pi in Go) extension image
-# Installs PiG (https://pi-in-go.dev, github.com/Pi-in-Go/PiG) — a faithful
-# Go implementation of the Pi coding agent — on top of the cote base
-# image.
-#
-# Build:
-#   ./build.sh                          # Build only
-#   ./build.sh push <registry>          # Build and push
-#
-# Usage in Devfile:
-#   image: <registry>/cote-pi-in-go:<tag>
+# PiG (Pi in Go) extension image: installs the PiG release binaries
+# (https://pi-in-go.dev) on top of the cote base image. See extensions/pi-in-go/README.md.
 
 ARG BASE_IMAGE=quay.io/snugmo/cote:latest-base
 FROM ${BASE_IMAGE}
@@ -19,21 +10,10 @@ FROM ${BASE_IMAGE}
 # hadolint ignore=DL3066
 USER root
 
-# Install the official PiG release binaries from the GitHub release: the `pig`
-# agent and the `pig-acp` companion that lets ACP clients (Zed, JetBrains and
-# other editors) drive it over stdin/stdout. Both are statically linked Go
-# binaries — no Node launcher, no npm install step. Every PiG release from
-# 0.8.0 on ships pig-acp as its own archive.
-#
-# Each release asset carries a sigstore bundle, but its certificate comes from
-# a workflow running on refs/heads/main, so the identity cannot be pinned to a
-# release tag the way the base image pins crush — the digests are instead
-# hardcoded below, taken from the release's SHA256SUMS. They are per-arch, so
-# this is a curl install keyed on TARGETARCH rather than the base image's
-# ADD --checksum per-arch stages: `downloader` is a stage inside
-# base-image/Containerfile and is not visible from an extension build. The base
-# image ships curl, tar and gzip.
-#
+# The release assets carry a sigstore bundle, but its certificate comes from a
+# workflow on refs/heads/main, so the identity cannot be pinned to a release
+# tag the way the base image pins crush — the digests are instead hardcoded
+# below, taken from the release's SHA256SUMS.
 # PiG 0.9.5 tracks Pi 1.9.0.
 ARG PIG_VERSION=0.9.5
 ARG TARGETARCH
@@ -42,11 +22,9 @@ ARG PIG_SHA256_arm64=f251ed1bdc5f3a0fa58319379383e3843a78c07112b02f5a0224be75805
 ARG PIG_ACP_SHA256_amd64=0e2b2c9ef7456b4e1f2d996fe2a7fc95f319548996fa1aaf6937b55ff9e7b3c3
 ARG PIG_ACP_SHA256_arm64=0dbf600810bc35d0f79fb162247c6359d32d5761eedbea4fc559072d00f85bf2
 
-# The two archives are laid out differently: pig-<v>-linux-<arch>.tar.gz nests
-# its payload under pig-<v>-linux-<arch>/, while pig-acp-<v>-linux-<arch>
-# .tar.gz is flat. The nested one is moved into /usr/share/licenses/pig rather
-# than copied file by file, since `mv` of a directory onto an existing target
-# nests it again.
+# The two archives are laid out differently (the pig one nests its payload,
+# the pig-acp one is flat), so the nested payload is moved as a directory;
+# `mv` of a directory onto an existing target nests it again.
 RUN set -eu; \
     case "${TARGETARCH}" in \
         amd64) PIG_SHA256="${PIG_SHA256_amd64}"; PIG_ACP_SHA256="${PIG_ACP_SHA256_amd64}" ;; \
@@ -65,15 +43,14 @@ RUN set -eu; \
     mv /tmp/pig-payload /usr/share/licenses/pig && \
     rm -rf /tmp/pig-extract /tmp/pig.tar.gz /tmp/pig.sum && \
     # pig-acp defaults to "the pig beside pig-acp, else pig on PATH", so both
-    # belong in /usr/local/bin. The acp archive also carries a copy of the pig
-    # binary (byte-identical to the one installed above), which is discarded.
+    # belong in /usr/local/bin. The acp archive's copy of the pig binary is
+    # discarded.
     curl -fsSL "${RELEASE}/pig-acp-${PIG_VERSION}-linux-${TARGETARCH}.tar.gz" -o /tmp/pig-acp.tar.gz && \
     echo "${PIG_ACP_SHA256}  /tmp/pig-acp.tar.gz" > /tmp/pig-acp.sum && \
     sha256sum -c /tmp/pig-acp.sum && \
     mkdir -p /tmp/pig-acp-extract && \
     tar -xzf /tmp/pig-acp.tar.gz -C /tmp/pig-acp-extract && \
     install -m 0755 /tmp/pig-acp-extract/pig-acp /usr/local/bin/pig-acp && \
-    # keep the notice files, drop the duplicate binaries
     rm -f /tmp/pig-acp-extract/pig /tmp/pig-acp-extract/pig-acp && \
     mkdir -p /usr/share/licenses && \
     mv /tmp/pig-acp-extract /usr/share/licenses/pig-acp && \
@@ -81,11 +58,8 @@ RUN set -eu; \
     pig --version && \
     pig-acp --version
 
-# Create PiG's config directory for the workspace user and bake in the example LLM
-# provider (a keyless OpenAI-compatible gateway at
-# https://llm.example.com/v1) as the default model, so the agent is usable out of the
-# box. PiG resolves its config through XDG: config root ~/.config/pig, agent dir
-# ~/.config/pig/agent (honours XDG_CONFIG_HOME). It never reads or writes ~/.pi.
+# PiG resolves its config through XDG (~/.config/pig/agent); it never reads
+# or writes ~/.pi.
 RUN mkdir -p /home/user/.config/pig/agent && \
     chown -R user:user /home/user/.config/pig
 
@@ -94,9 +68,7 @@ COPY --chown=user:user models.json settings.json /home/user/.config/pig/agent/
 # hadolint ignore=DL3066
 USER user
 
-# OCI well-known image labels (image-spec annotations.md). VERSION/REVISION/
-# CREATED are passed by build.sh via --build-arg; BASE_IMAGE is the resolved
-# reference of the base image this image extends.
+# VERSION/REVISION/CREATED are passed by build.sh via --build-arg.
 ARG VERSION=latest
 ARG REVISION=unknown
 ARG CREATED=
