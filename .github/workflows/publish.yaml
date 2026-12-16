@@ -202,6 +202,13 @@ jobs:
           echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
           tar -xzf syft.tar.gz -C "$RUNNER_TEMP" syft
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # syft's registry source resolves the manifest against the runner's
+      # own platform and refuses an arm64-only child digest on this amd64
+      # runner, so pull the arm64 child into the local docker daemon
+      # first and scan the local copy (the same digest).
+      - name: Pull the arm64 image locally
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: docker pull --platform linux/arm64 "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}"
       - name: Generate the SBOM (amd64)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
@@ -410,6 +417,11 @@ jobs:
           echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
           tar -xzf syft.tar.gz -C "$RUNNER_TEMP" syft
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # Same arm64 pre-pull as merge-base: syft's registry source refuses
+      # an arm64-only child digest on this amd64 runner.
+      - name: Pull the arm64 image locally
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: docker pull --platform linux/arm64 "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}"
       - name: Generate the SBOM (amd64)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
@@ -553,13 +565,19 @@ jobs:
       - name: Verify the image signature (cosign, keyless)
         run: |
           set -euo pipefail
-          # --recursive checks the manifest-list digest AND each
-          # per-platform child manifest against the workflow identity.
-          cosign verify \
-            --certificate-identity "$CERT_IDENTITY" \
-            --certificate-oidc-issuer "$CERT_OIDC_ISSUER" \
-            --recursive \
-            "${{ steps.digest.outputs.ref }}"
+          # cosign v3 has no `verify --recursive` (sign kept it, verify
+          # dropped it). Verify the list digest, then each per-platform
+          # child digest — the same coverage --recursive gave — using the
+          # children the digest-resolution step already resolved.
+          verify() {
+            cosign verify \
+              --certificate-identity "$CERT_IDENTITY" \
+              --certificate-oidc-issuer "$CERT_OIDC_ISSUER" \
+              "$1"
+          }
+          verify "${{ steps.digest.outputs.ref }}"
+          verify "${{ steps.digest.outputs.child_amd64 }}"
+          verify "${{ steps.digest.outputs.child_arm64 }}"
       - name: Verify the image SLSA provenance attestation
         env:
           GH_TOKEN: ${{ github.token }}
