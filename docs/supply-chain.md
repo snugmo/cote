@@ -36,11 +36,13 @@ For each published manifest (base + pi + pi-in-go + xpra), on a release
    the registry next to the manifest (`push-to-registry: true`).
 2. **CycloneDX SBOM** — one per per-arch image (scanned from the pushed
    manifest by digest), attested as an in-toto SBOM predicate. syft runs
-   directly with `.github/syft.yaml` (not `anchore/sbom-action`, whose
-   hardcoded defaults record every RPM-owned file and exceed the 16 MiB
-   SBOM-predicate cap); the config keeps only package-location files, so
-   the raw-downloaded binaries stay hashed while the RPM payload file
-   lists are dropped.
+   directly (not `anchore/sbom-action`, whose hardcoded defaults record
+   every RPM-owned file and exceed the 16 MiB SBOM-predicate cap); the
+   config keeps only package-location files, so the raw-downloaded
+   binaries stay hashed while the RPM payload file lists are dropped.
+   The merge jobs write that config inline (they do not check out the
+   repo); `.github/syft.yaml` is the documented source of truth it is
+   kept in sync with.
 3. **Sigstore keyless signature** — `cosign sign --recursive` on the
    merged manifest-list digest, so the list *and* each per-arch child
    carry a signature bound to this workflow's identity.
@@ -101,11 +103,17 @@ against flue's existing pins. Re-resolve on any re-pin.
 | `docker/build-push-action` | v7 | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` |
 | `actions/attest` | v4 | `1e69f48acb82d1966a394da916b4c1698aa569d6` |
 | `sigstore/cosign-installer` | v4.1.4 | `881c63bd87e38389154debd8331404ce7ca8a3ab` |
-| `anchore/sbom-action` | v0.24.4 | `dfcb83b97731532d72be422cbc51ee64adb6fd56` |
 
-> Note: `anchore/sbom-action@v0.24.4` has since moved to a new commit
-> (`cbc3886…`); flue's pinned `dfcb83b…` is the audited one and is what
-> we pin. This is precisely the mutable-tag hazard SHA-pinning removes.
+> Note: the SBOMs are no longer produced by `anchore/sbom-action` — that
+> action was dropped from the workflow when the SBOMs outgrew the 16 MiB
+> SBOM-predicate cap, and syft now runs directly (see above). syft itself
+> is not a GitHub action: the merge jobs download the release tarball for
+> the version pinned in `base-image/Containerfile` (`ARG SYFT_VERSION`),
+> verify its SHA-256 against the upstream `checksums.txt`, and run it with
+> the config inlined in the workflow (kept in sync with
+> `.github/syft.yaml`, which documents the rationale). The same
+> mutable-tag hazard that motivates pinning the actions above applies to
+> the syft download, hence the pinned version and hash.
 
 ## How it was built (commit sequence)
 
@@ -140,6 +148,29 @@ Each step was a logically contained commit that left the workflow valid.
    new signing/attestation/verify flow in `docs/base-image.md` and the
    AGENTS.md CI section, and add consumer-facing verify commands. This
    doc sync is part of the change, per the repo's own discipline.
+
+5. **🔧 ci: generate the SBOMs with syft directly, under the 16 MiB
+   attestation cap.** The first release run with the new pipeline failed
+   at the SBOM-attestation step: `actions/attest` caps SBOM predicates at
+   16 MiB and the base image's CycloneDX document was ~20 MB, because
+   syft's default file-metadata selection plus its default
+   package-file-ownership relationships record every file the 641 RPMs
+   claim (~44k files, SHA-1 + SHA-256 each). `anchore/sbom-action`
+   hardcodes those defaults, so the workflow now downloads syft directly
+   (pinned version, SHA-256-verified) and runs it with a config that
+   keeps only package-location files — the raw-downloaded binaries —
+   dropping the RPM payload file lists. Result: ~8 MB per image with
+   every binary download still hashed.
+
+6. **🐛 ci: backport two fixes from the flue release runs.** flue hit
+   two issues getting its own SBOM/attestation pipeline working that
+   also applied here: syft's registry source refuses an arm64-only child
+   digest on an amd64 runner (both merge jobs now pull the arm64 child
+   into the local docker daemon first), and cosign v3 dropped
+   `verify --recursive` (the verify job now checks the list digest and
+   each per-platform child explicitly). The syft config is written
+   inline in the merge jobs, which do not check out the repo;
+   `.github/syft.yaml` stays the documented source of truth.
 
 ## Verifying a release (consumer-facing)
 

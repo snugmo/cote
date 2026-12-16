@@ -91,7 +91,7 @@ It provides the shell, tools, and context your agents need to work.
 Optional add-on images built on the base:
 
 - **[Pi agent](extensions/pi/)** — Terminal coding agent (official `@earendil-works/pi-coding-agent` npm package) with interactive, print, RPC, and SDK modes.
-- **[PiG (Pi in Go) agent](extensions/pi-in-go/)** — Terminal coding agent in Go (official `@pi-in-go/pig` npm package), a faithful port of Pi as a single native binary, with interactive, print, RPC, and Go SDK modes.
+- **[PiG (Pi in Go) agent](extensions/pi-in-go/)** — Terminal coding agent in Go (installed as native binaries from the official GitHub release, not npm), a faithful port of Pi as a single native binary, with interactive, print, RPC, and Go SDK modes.
 - **[Xpra remote X11 desktop](extensions/xpra/)** — Xpra server + X11 (headless Xdummy/Xvfb, openbox, xterm) and the xpra-html5 browser client; serve a headless desktop from any browser or a native xpra client via the `xpra-desktop` launcher.
 
 ## Usage
