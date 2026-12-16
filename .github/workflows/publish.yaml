@@ -193,6 +193,9 @@ jobs:
       # raw-downloaded binaries), ~8 MB, every binary still hashed.
       # The syft version is pinned here and must stay in sync with
       # ARG SYFT_VERSION in base-image/Containerfile.
+      # The syft config is written inline because these jobs do not check
+      # out the repo, so .github/syft.yaml is not on disk. Keep the inline
+      # copy in sync with that file (the source of truth).
       - name: Install syft
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
@@ -202,6 +205,13 @@ jobs:
           echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
           tar -xzf syft.tar.gz -C "$RUNNER_TEMP" syft
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          cat > syft.yaml <<'EOF'
+          file:
+            metadata:
+              selection: 'owned-by-package'
+          relationships:
+            package-file-ownership: false
+          EOF
       # syft's registry source resolves the manifest against the runner's
       # own platform and refuses an arm64-only child digest on this amd64
       # runner, so pull the arm64 child into the local docker daemon
@@ -214,13 +224,13 @@ jobs:
         run: |
           syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}" \
             -o cyclonedx-json=cote-base-amd64.cdx.json \
-            -c .github/syft.yaml
+            -c syft.yaml
       - name: Generate the SBOM (arm64)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
           syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}" \
             -o cyclonedx-json=cote-base-arm64.cdx.json \
-            -c .github/syft.yaml
+            -c syft.yaml
       # SLSA build provenance: one per per-arch child and one for the
       # merged list, signed with this workflow's OIDC identity, stored in
       # GitHub's attestation store and pushed to the registry next to each
@@ -404,10 +414,11 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
-      # Same rationale as merge-base: syft runs directly with
-      # .github/syft.yaml so the SBOM stays under the 16 MiB SBOM-predicate
-      # cap. The syft version is pinned here and must stay in sync with
-      # ARG SYFT_VERSION in base-image/Containerfile.
+      # Same rationale as merge-base: syft runs directly with the inline
+      # config (kept in sync with .github/syft.yaml, the source of truth)
+      # so the SBOM stays under the 16 MiB SBOM-predicate cap. The syft
+      # version is pinned here and must stay in sync with ARG SYFT_VERSION
+      # in base-image/Containerfile.
       - name: Install syft
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
@@ -417,6 +428,13 @@ jobs:
           echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
           tar -xzf syft.tar.gz -C "$RUNNER_TEMP" syft
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          cat > syft.yaml <<'EOF'
+          file:
+            metadata:
+              selection: 'owned-by-package'
+          relationships:
+            package-file-ownership: false
+          EOF
       # Same arm64 pre-pull as merge-base: syft's registry source refuses
       # an arm64-only child digest on this amd64 runner.
       - name: Pull the arm64 image locally
@@ -427,13 +445,13 @@ jobs:
         run: |
           syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}" \
             -o cyclonedx-json=cote-${{ matrix.suffix }}-amd64.cdx.json \
-            -c .github/syft.yaml
+            -c syft.yaml
       - name: Generate the SBOM (arm64)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
           syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}" \
             -o cyclonedx-json=cote-${{ matrix.suffix }}-arm64.cdx.json \
-            -c .github/syft.yaml
+            -c syft.yaml
       - name: Attest the amd64 image (SLSA provenance)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
