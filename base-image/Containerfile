@@ -28,6 +28,7 @@ ARG KUBECONFORM_VERSION=0.8.0
 ARG SIMPLEX_CHAT_VERSION=7.1.7
 ARG NONO_VERSION=0.83.0
 ARG SYFT_VERSION=1.57.2
+ARG GRYPE_VERSION=0.122.1
 
 FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
 
@@ -655,6 +656,29 @@ RUN tar -xzf /download/syft.tar.gz -C /usr/local/bin syft && \
     chmod +x /usr/local/bin/syft
 
 # =============================================================================
+# GRYPE — install vulnerability scanner from GitHub release
+# =============================================================================
+FROM scratch AS grype-download-amd64
+ARG TARGETARCH
+ARG GRYPE_VERSION
+ADD --checksum=sha256:f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538 \
+    https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz /download/grype.tar.gz
+
+FROM scratch AS grype-download-arm64
+ARG TARGETARCH
+ARG GRYPE_VERSION
+ADD --checksum=sha256:819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da \
+    https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_arm64.tar.gz /download/grype.tar.gz
+
+# hadolint ignore=DL3006
+FROM grype-download-${TARGETARCH} AS grype-download
+
+FROM downloader AS grype-install
+COPY --from=grype-download /download/grype.tar.gz /download/grype.tar.gz
+RUN tar -xzf /download/grype.tar.gz -C /usr/local/bin grype && \
+    chmod +x /usr/local/bin/grype
+
+# =============================================================================
 # EXTRAS — artifact stages for single-binary tools in /usr/local/bin
 # =============================================================================
 FROM scratch AS forgejo-cli-artifacts
@@ -701,6 +725,9 @@ COPY --from=nono-install /usr/local/bin/nono /usr/local/bin/
 
 FROM scratch AS syft-artifacts
 COPY --from=syft-install /usr/local/bin/syft /usr/local/bin/
+
+FROM scratch AS grype-artifacts
+COPY --from=grype-install /usr/local/bin/grype /usr/local/bin/
 
 # =============================================================================
 # FINAL — assemble all toolchains into workspace image
@@ -758,11 +785,13 @@ COPY --link --from=simplex-chat-artifacts / /
 COPY --link --from=nono-artifacts / /
 # hadolint ignore=DL3067
 COPY --link --from=syft-artifacts / /
+# hadolint ignore=DL3067
+COPY --link --from=grype-artifacts / /
 
 RUN mkdir -p /root/.local/share/forgejo-cli && \
     echo '{"hosts":{}}' > /root/.local/share/forgejo-cli/keys.json && \
     mkdir -p /etc/bash_completion.d /usr/share/fish/vendor_completions.d /usr/share/zsh/site-functions && \
-    for tool in cosign fj kubectl-cnpg herdr nono syft; do \
+    for tool in cosign fj kubectl-cnpg herdr nono syft grype; do \
       $tool completion bash > "/etc/bash_completion.d/$tool" 2>/dev/null || true; \
     done && \
     gh completion -s bash > /etc/bash_completion.d/gh 2>/dev/null || true && \
@@ -771,7 +800,7 @@ RUN mkdir -p /root/.local/share/forgejo-cli && \
     /opt/fnm/fnm completions --shell bash > /etc/bash_completion.d/fnm 2>/dev/null || true && \
     uv generate-shell-completion bash > /etc/bash_completion.d/uv 2>/dev/null || true && \
     # Fish completions
-    for tool in cosign fj kubectl-cnpg buildah herdr nono syft; do \
+    for tool in cosign fj kubectl-cnpg buildah herdr nono syft grype; do \
       $tool completion fish > "/usr/share/fish/vendor_completions.d/${tool}.fish" 2>/dev/null || true; \
     done && \
     gh completion -s fish > /usr/share/fish/vendor_completions.d/gh.fish 2>/dev/null || true && \
@@ -780,7 +809,7 @@ RUN mkdir -p /root/.local/share/forgejo-cli && \
     /opt/fnm/fnm completions --shell fish > /usr/share/fish/vendor_completions.d/fnm.fish 2>/dev/null || true && \
     uv generate-shell-completion fish > /usr/share/fish/vendor_completions.d/uv.fish 2>/dev/null || true && \
     # Zsh completions
-    for tool in cosign fj kubectl-cnpg buildah herdr nono syft; do \
+    for tool in cosign fj kubectl-cnpg buildah herdr nono syft grype; do \
       $tool completion zsh > "/usr/share/zsh/site-functions/_$tool" 2>/dev/null || true; \
     done && \
     gh completion -s zsh > /usr/share/zsh/site-functions/_gh 2>/dev/null || true && \
