@@ -27,6 +27,7 @@ ARG SHFMT_VERSION=3.15.0
 ARG KUBECONFORM_VERSION=0.8.0
 ARG SIMPLEX_CHAT_VERSION=7.1.7
 ARG NONO_VERSION=0.83.0
+ARG SYFT_VERSION=1.57.2
 
 FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
 
@@ -631,6 +632,29 @@ RUN tar -xzf /download/nono.tar.gz -C /usr/local/bin nono && \
     chmod +x /usr/local/bin/nono
 
 # =============================================================================
+# SYFT — install SBOM generator from GitHub release
+# =============================================================================
+FROM scratch AS syft-download-amd64
+ARG TARGETARCH
+ARG SYFT_VERSION
+ADD --checksum=sha256:ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b \
+    https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz /download/syft.tar.gz
+
+FROM scratch AS syft-download-arm64
+ARG TARGETARCH
+ARG SYFT_VERSION
+ADD --checksum=sha256:8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6 \
+    https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_arm64.tar.gz /download/syft.tar.gz
+
+# hadolint ignore=DL3006
+FROM syft-download-${TARGETARCH} AS syft-download
+
+FROM downloader AS syft-install
+COPY --from=syft-download /download/syft.tar.gz /download/syft.tar.gz
+RUN tar -xzf /download/syft.tar.gz -C /usr/local/bin syft && \
+    chmod +x /usr/local/bin/syft
+
+# =============================================================================
 # EXTRAS — artifact stages for single-binary tools in /usr/local/bin
 # =============================================================================
 FROM scratch AS forgejo-cli-artifacts
@@ -674,6 +698,9 @@ COPY --from=simplex-chat-install /usr/local/bin/simplex-chat /usr/local/bin/
 
 FROM scratch AS nono-artifacts
 COPY --from=nono-install /usr/local/bin/nono /usr/local/bin/
+
+FROM scratch AS syft-artifacts
+COPY --from=syft-install /usr/local/bin/syft /usr/local/bin/
 
 # =============================================================================
 # FINAL — assemble all toolchains into workspace image
@@ -729,11 +756,13 @@ COPY --link --from=kubeconform-artifacts / /
 COPY --link --from=simplex-chat-artifacts / /
 # hadolint ignore=DL3067
 COPY --link --from=nono-artifacts / /
+# hadolint ignore=DL3067
+COPY --link --from=syft-artifacts / /
 
 RUN mkdir -p /root/.local/share/forgejo-cli && \
     echo '{"hosts":{}}' > /root/.local/share/forgejo-cli/keys.json && \
     mkdir -p /etc/bash_completion.d /usr/share/fish/vendor_completions.d /usr/share/zsh/site-functions && \
-    for tool in cosign fj kubectl-cnpg herdr nono; do \
+    for tool in cosign fj kubectl-cnpg herdr nono syft; do \
       $tool completion bash > "/etc/bash_completion.d/$tool" 2>/dev/null || true; \
     done && \
     gh completion -s bash > /etc/bash_completion.d/gh 2>/dev/null || true && \
@@ -742,7 +771,7 @@ RUN mkdir -p /root/.local/share/forgejo-cli && \
     /opt/fnm/fnm completions --shell bash > /etc/bash_completion.d/fnm 2>/dev/null || true && \
     uv generate-shell-completion bash > /etc/bash_completion.d/uv 2>/dev/null || true && \
     # Fish completions
-    for tool in cosign fj kubectl-cnpg buildah herdr nono; do \
+    for tool in cosign fj kubectl-cnpg buildah herdr nono syft; do \
       $tool completion fish > "/usr/share/fish/vendor_completions.d/${tool}.fish" 2>/dev/null || true; \
     done && \
     gh completion -s fish > /usr/share/fish/vendor_completions.d/gh.fish 2>/dev/null || true && \
@@ -751,7 +780,7 @@ RUN mkdir -p /root/.local/share/forgejo-cli && \
     /opt/fnm/fnm completions --shell fish > /usr/share/fish/vendor_completions.d/fnm.fish 2>/dev/null || true && \
     uv generate-shell-completion fish > /usr/share/fish/vendor_completions.d/uv.fish 2>/dev/null || true && \
     # Zsh completions
-    for tool in cosign fj kubectl-cnpg buildah herdr nono; do \
+    for tool in cosign fj kubectl-cnpg buildah herdr nono syft; do \
       $tool completion zsh > "/usr/share/zsh/site-functions/_$tool" 2>/dev/null || true; \
     done && \
     gh completion -s zsh > /usr/share/zsh/site-functions/_gh 2>/dev/null || true && \
