@@ -1,0 +1,19 @@
+# syft configuration for the SBOMs published with each release image.
+#
+# The default file-metadata selection ("owned-by-package") plus syft's
+# default package-file-ownership relationships record every file an RPM
+# claims in its database — for this Fedora-based image that is ~44k files
+# with SHA-1 + SHA-256 hashes, a ~20 MB CycloneDX document that exceeds
+# the 16 MiB cap actions/attest enforces on SBOM predicates.
+#
+# Disabling the ownership relationships keeps "owned-by-package" meaning
+# "files that are package locations" instead — the raw-downloaded binaries
+# (crush, syft, grype, the go-install tools, bun, ...) — and drops the RPM
+# payload file lists. The result is ~8 MB with every binary download still
+# hashed, which is the file-level evidence that matters for this image.
+file:
+  metadata:
+    selection: 'owned-by-package'
+
+relationships:
+  package-file-ownership: false

@@ -185,22 +185,35 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
-      - name: Generate the SBOM (syft, amd64)
+      # syft runs directly (not via anchore/sbom-action) so the SBOM is
+      # generated with .github/syft.yaml: the action hardcodes syft's
+      # defaults, which record every RPM-owned file (~44k files, ~20 MB)
+      # and blow past the 16 MiB cap actions/attest enforces on SBOM
+      # predicates. The config keeps only package-location files (the
+      # raw-downloaded binaries), ~8 MB, every binary still hashed.
+      # The syft version is pinned here and must stay in sync with
+      # ARG SYFT_VERSION in base-image/Containerfile.
+      - name: Install syft
         if: ${{ needs.meta.outputs.is-release == 'true' }}
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}
-          format: cyclonedx-json
-          artifact-name: cote-base-amd64.cdx.json
-          output-file: cote-base-amd64.cdx.json
-      - name: Generate the SBOM (syft, arm64)
+        run: |
+          set -euo pipefail
+          ver=1.57.2
+          curl -fsSL "https://github.com/anchore/syft/releases/download/v${ver}/syft_${ver}_linux_amd64.tar.gz" -o syft.tar.gz
+          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
+          tar -xzf syft.tar.gz -C "$RUNNER_TEMP" syft
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Generate the SBOM (amd64)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}
-          format: cyclonedx-json
-          artifact-name: cote-base-arm64.cdx.json
-          output-file: cote-base-arm64.cdx.json
+        run: |
+          syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}" \
+            -o cyclonedx-json=cote-base-amd64.cdx.json \
+            -c .github/syft.yaml
+      - name: Generate the SBOM (arm64)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: |
+          syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}" \
+            -o cyclonedx-json=cote-base-arm64.cdx.json \
+            -c .github/syft.yaml
       # SLSA build provenance: one per per-arch child and one for the
       # merged list, signed with this workflow's OIDC identity, stored in
       # GitHub's attestation store and pushed to the registry next to each
@@ -384,22 +397,31 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
-      - name: Generate the SBOM (syft, amd64)
+      # Same rationale as merge-base: syft runs directly with
+      # .github/syft.yaml so the SBOM stays under the 16 MiB SBOM-predicate
+      # cap. The syft version is pinned here and must stay in sync with
+      # ARG SYFT_VERSION in base-image/Containerfile.
+      - name: Install syft
         if: ${{ needs.meta.outputs.is-release == 'true' }}
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}
-          format: cyclonedx-json
-          artifact-name: cote-${{ matrix.suffix }}-amd64.cdx.json
-          output-file: cote-${{ matrix.suffix }}-amd64.cdx.json
-      - name: Generate the SBOM (syft, arm64)
+        run: |
+          set -euo pipefail
+          ver=1.57.2
+          curl -fsSL "https://github.com/anchore/syft/releases/download/v${ver}/syft_${ver}_linux_amd64.tar.gz" -o syft.tar.gz
+          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
+          tar -xzf syft.tar.gz -C "$RUNNER_TEMP" syft
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Generate the SBOM (amd64)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}
-          format: cyclonedx-json
-          artifact-name: cote-${{ matrix.suffix }}-arm64.cdx.json
-          output-file: cote-${{ matrix.suffix }}-arm64.cdx.json
+        run: |
+          syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_amd64 }}" \
+            -o cyclonedx-json=cote-${{ matrix.suffix }}-amd64.cdx.json \
+            -c .github/syft.yaml
+      - name: Generate the SBOM (arm64)
+        if: ${{ needs.meta.outputs.is-release == 'true' }}
+        run: |
+          syft scan "${{ env.REGISTRY }}/${{ env.NAMESPACE }}/cote@${{ steps.arches.outputs.digest_arm64 }}" \
+            -o cyclonedx-json=cote-${{ matrix.suffix }}-arm64.cdx.json \
+            -c .github/syft.yaml
       - name: Attest the amd64 image (SLSA provenance)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4

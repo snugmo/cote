@@ -35,7 +35,12 @@ For each published manifest (base + pi + pi-in-go + xpra), on a release
    OIDC identity, stored in GitHub's attestation store *and* pushed to
    the registry next to the manifest (`push-to-registry: true`).
 2. **CycloneDX SBOM** — one per per-arch image (scanned from the pushed
-   manifest by digest), attested as an in-toto SBOM predicate.
+   manifest by digest), attested as an in-toto SBOM predicate. syft runs
+   directly with `.github/syft.yaml` (not `anchore/sbom-action`, whose
+   hardcoded defaults record every RPM-owned file and exceed the 16 MiB
+   SBOM-predicate cap); the config keeps only package-location files, so
+   the raw-downloaded binaries stay hashed while the RPM payload file
+   lists are dropped.
 3. **Sigstore keyless signature** — `cosign sign --recursive` on the
    merged manifest-list digest, so the list *and* each per-arch child
    carry a signature bound to this workflow's identity.
