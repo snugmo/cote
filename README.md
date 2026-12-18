@@ -31,7 +31,7 @@ It provides the shell, tools, and context your agents need to work.
 | **[Java](https://adoptium.net/temurin/releases)**                  | 25              | dnf (Adoptium Temurin repo)                               |
 | **[Maven](https://maven.apache.org)**                              | Fedora 45 stock | dnf                                                       |
 | **[GCC](https://gcc.gnu.org) / [Clang](https://clang.llvm.org)**   | Fedora 45 stock | dnf                                                       |
-| **[Crush CLI](https://github.com/charmbracelet/crush)**            | 1.0.0          | GitHub release, cosign verified                           |
+| **[Crush CLI](https://github.com/charmbracelet/crush)**            | 1.0.0          | GitHub release, cosign verified                            |
 | **[uv](https://github.com/astral-sh/uv)**                          | 0.13.15         | GitHub release                                            |
 | **[cosign](https://github.com/sigstore/cosign)**                   | 3.1.6           | OCI image                                                 |
 | **[SimpleX Chat CLI](https://simplex.chat/docs/cli.html)**         | 7.1.7           | GitHub release (SHA-256 in release notes)                 |
@@ -40,14 +40,13 @@ It provides the shell, tools, and context your agents need to work.
 | **[grype](https://github.com/anchore/grype)**                      | 0.122.1         | GitHub release (checksums.txt)                            |
 | **[Lola](https://docs.getlola.dev)**                               | latest          | PyPI (`lola-ai`)                                          |
 | **[buzz CLI](https://github.com/block/buzz)**                      | pinned commit   | GitHub (`cargo install --git`, not on crates.io)          |
-| **[ast-grep](https://github.com/ast-grep/ast-grep)**                | 0.51.4          | GitHub release (checksums.txt)                            |
 
 **LSP servers**:
 
 | Server                                                                                                 | Languages                | File extensions                                        |
 | ------------------------------------------------------------------------------------------------------ | ------------------------ | ------------------------------------------------------ |
 | [gopls](https://github.com/golang/tools/tree/master/gopls)                                             | Go                       | `.go`                                                  |
-| [golangci-lint-langserver](https://github.com/nametake/golangci-lint-langserver)                        | Go                       | `.go`                                                  |
+| [golangci-lint-langserver](https://github.com/nametake/golangci-lint-langserver)                       | Go                       | `.go`                                                  |
 | [typescript-language-server](https://github.com/typescript-language-server/typescript-language-server) | TypeScript, JavaScript   | `.ts`, `.tsx`, `.js`, `.jsx`                           |
 | [pyright](https://github.com/microsoft/pyright)                                                        | Python                   | `.py`                                                  |
 | [pyrefly](https://github.com/facebook/pyrefly)                                                         | Python                   | `.py`                                                  |

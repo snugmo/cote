@@ -41,6 +41,7 @@ Publishing is exclusively via the `Publish` workflow (see *CI Publishing* below)
 - Make small, logically contained commits; one per meaningful change, committed as you go.
 - Subject: `<emoji> <type>: <summary>` — a conventional type prefix (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, …), optionally with a scope naming the affected component when the change is component-specific (`(base-image)`, `(pi)`, `(pi-in-go)`, `(quadlet)`, …), and a summary under 72 characters. `feat` adds a new capability (a new language, tool, or package); `chore` covers maintenance such as version bumps and internal adjustments. The single emoji is chosen per change to capture what actually changed; there is no fixed set of allowed emojis.
 - End commit messages with an `Assisted-by: <agent>:<model>` trailer, where `<agent>` is the coding agent doing the committing (no "generated with" line).
+
 ### Base Image (`base-image/Containerfile`)
 
 - **No IDEs** — IDEs and AI agents are Devfile components or extension images, never baked into the base image.
