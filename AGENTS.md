@@ -60,7 +60,7 @@ Publishing is exclusively via the `Publish` workflow (see *CI Publishing* below)
 ### Self-hosting Devfile (`.devfile.yaml`)
 
 - Opens this repository itself as a DevWorkspaces workspace.
-- References the pre-built base image at `quay.io/snugmo/cote:0.47.0-base` (bump the tag when a new base image is released).
+- References the pre-built base image at `quay.io/snugmo/cote:0.48.0-base` (bump the tag when a new base image is released).
 
 ### CI Publishing (`.github/workflows/publish.yaml`)
 
