@@ -71,11 +71,11 @@ Build overrides: `DEV_VERSION=`, `DEV_IMAGE_NAME=`, `DEV_REGISTRY=`, `DEV_JOBS=`
 
 ### CI Publishing (`.github/workflows/publish.yaml`)
 
-- Publishes the base image and all three extensions to the single `quay.io/snugmo/cote` repo as multi-arch manifests (linux/amd64 + linux/arm64); extension images are distinguished by a tag suffix (`-pi`, `-pi-in-go`, `-xpra`). Each arch builds natively on a matching GitHub-hosted runner, pushes a per-arch tag (`<v>-base-<arch>` / `<v>-<ext>-<arch>`), and a final job merges them with `docker buildx imagetools create`.
+- Publishes the base image and all four extensions to the single `quay.io/snugmo/cote` repo as multi-arch manifests (linux/amd64 + linux/arm64); extension images are distinguished by a tag suffix (`-pi`, `-pi-in-go`, `-goose`, `-xpra`). Each arch builds natively on a matching GitHub-hosted runner, pushes a per-arch tag (`<v>-base-<arch>` / `<v>-<ext>-<arch>`), and a final job merges them with `docker buildx imagetools create`.
 - Triggers: a `vX.Y.Z` tag push (publishes `<v>` — the same image as `<v>-base` — and `<v>-<ext>` for each extension, and moves `latest` / `latest-base` / `latest-<ext>`) and manual workflow_dispatch runs (git-describe version, does not touch the `latest` pointers).
 - Requires the repository **variables** `REGISTRY_SERVER` (`quay.io`) and `REGISTRY_NAMESPACE` (`snugmo`), and the **secrets** `REGISTRY_USERNAME`, `REGISTRY_PASSWORD` (a quay.io robot account with write access to the `cote` image repo; all images — base and extensions — publish there, extensions distinguished by tag suffix).
 - **Supply-chain integrity (SLSA Build L2)**: every action is pinned to a commit SHA and checkouts use `persist-credentials: false`. On a tag push each merge job Sigstore-keyless-signs the merged manifest (`cosign sign --recursive`), emits `actions/attest` SLSA provenance + CycloneDX SBOM attestations, and a `verify` job re-checks everything against the pinned workflow identity. Dev builds (`workflow_dispatch`) publish unsigned. Full model and consumer verify commands: [docs/supply-chain.md](docs/supply-chain.md).
-- All four Containerfiles lead with `# syntax=docker/dockerfile:1`, which tells BuildKit to pull the latest stable Dockerfile frontend (newer than its bundled default) so the parser is new enough for `COPY --link`. buildah (local `build.sh`) ignores the directive and uses its own parser, so the same file must stay buildable by both — keep it free of tool-specific syntax; `COPY --link` is the one shared extension both parsers accept.
+- All five Containerfiles lead with `# syntax=docker/dockerfile:1`, which tells BuildKit to pull the latest stable Dockerfile frontend (newer than its bundled default) so the parser is new enough for `COPY --link`. buildah (local `build.sh`) ignores the directive and uses its own parser, so the same file must stay buildable by both — keep it free of tool-specific syntax; `COPY --link` is the one shared extension both parsers accept.
 
 ### Extensions (`extensions/`)
 
@@ -83,6 +83,7 @@ Extensions add capabilities on top of the base image without polluting it. To us
 
 - **Pi** (`extensions/pi/`) — terminal coding agent (npm `@earendil-works/pi-coding-agent`), keyless `example` default.
 - **PiG / Pi in Go** (`extensions/pi-in-go/`) — Go port of Pi, installed as native binaries (`pig` + the `pig-acp` ACP adapter) from the GitHub release (not npm), keyless `example` default.
+- **Goose** (`extensions/goose/`) — goose coding agent CLI from the GitHub release; the harness for the Buzz-driven agent-in-cluster architecture (orchestration lives in the dev-agents repo).
 - **Xpra** (`extensions/xpra/`) — headless X11 desktop + xpra-html5 browser client.
 
 Full detail, build/publish, and credential notes: see [docs/extensions.md](docs/extensions.md).

@@ -26,7 +26,7 @@ The final stage assembles everything from the `# EXTRAS` block: each tool contri
 
 ## CI publishing (quay.io)
 
-The `Publish` workflow (`.github/workflows/publish.yaml`) is the source of truth for publishing images. On a `vX.Y.Z` tag push (or a manual workflow_dispatch run) it builds the base image and all three extension images for `linux/amd64` and `linux/arm64` and publishes them to the single `quay.io/snugmo/cote` image repo as multi-arch manifests, extensions distinguished by a tag suffix (`-pi`, `-pi-in-go`, `-xpra`).
+The `Publish` workflow (`.github/workflows/publish.yaml`) is the source of truth for publishing images. On a `vX.Y.Z` tag push (or a manual workflow_dispatch run) it builds the base image and all four extension images for `linux/amd64` and `linux/arm64` and publishes them to the single `quay.io/snugmo/cote` image repo as multi-arch manifests, extensions distinguished by a tag suffix (`-pi`, `-pi-in-go`, `-goose`, `-xpra`).
 
 - Each arch builds **natively** on a matching GitHub-hosted runner (`ubuntu-26.04` for amd64, `ubuntu-26.04-arm` for arm64) — no qemu cross-emulation, so the dnf-heavy base stage runs at native speed. (ARM64 GitHub-hosted runners are free for public repos; for private repos they require ARM billing/credits or a Team/Enterprise plan.)
 - Each arch push produces a per-arch tag — `cote:<v>-base-<arch>` for the base image, `cote:<v>-<name>-<arch>` for extensions; extension images pull the matching per-arch base image, so they only depend on the base builds — and a final job merges the two per-arch images into the multi-arch manifest with `docker buildx imagetools create`.

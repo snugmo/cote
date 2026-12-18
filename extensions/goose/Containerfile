@@ -1,0 +1,59 @@
+# syntax=docker/dockerfile:1
+# Goose coding agent extension image: installs the goose CLI binary from the
+# official GitHub release (https://goose-docs.ai, aaif-goose/goose) on top of
+# the cote base image. See extensions/goose/README.md.
+
+ARG BASE_IMAGE=quay.io/snugmo/cote:latest-base
+FROM ${BASE_IMAGE}
+
+# Both named users exist in the image (root is universal, user is created in
+# the base image), so DL3066's host-resolution concern is a false positive.
+# hadolint ignore=DL3066
+USER root
+
+# The release tarballs carry no published SHA-256s or signatures, so the
+# checksums below are pinned per arch, computed from the downloaded tarballs
+# (same approach as pi-in-go). The standard gnu build's dynamic dependencies
+# (glibc, libstdc++, libgcc) are all present in the Fedora 45 base.
+ARG GOOSE_VERSION=1.64.0
+ARG GOOSE_SHA256_amd64=a0a1f491f9adf74ed78ba81c0b75465aac3d7ff41dade4ff38c818336ad36b00
+ARG GOOSE_SHA256_arm64=a07eded07570c758fa02942dadbdb86a2496c9361fad800a51eeae352fe657e3
+ARG TARGETARCH
+
+RUN set -eu; \
+    case "${TARGETARCH}" in \
+        amd64) GOOSE_ARCH=x86_64; GOOSE_SHA256="${GOOSE_SHA256_amd64}" ;; \
+        arm64) GOOSE_ARCH=aarch64; GOOSE_SHA256="${GOOSE_SHA256_arm64}" ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL "https://github.com/aaif-goose/goose/releases/download/v${GOOSE_VERSION}/goose-${GOOSE_ARCH}-unknown-linux-gnu.tar.gz" -o /tmp/goose.tar.gz && \
+    echo "${GOOSE_SHA256}  /tmp/goose.tar.gz" > /tmp/goose.sum && \
+    sha256sum -c /tmp/goose.sum && \
+    # The tarball stores the binary as ./goose.
+    tar -xzf /tmp/goose.tar.gz -C /tmp ./goose && \
+    install -m 0755 /tmp/goose /usr/local/bin/goose && \
+    rm -f /tmp/goose.tar.gz /tmp/goose.sum /tmp/goose && \
+    goose --version
+
+# hadolint ignore=DL3066
+USER user
+
+# VERSION/REVISION/CREATED are passed by build.sh via --build-arg.
+ARG VERSION=latest
+ARG REVISION=unknown
+ARG CREATED=
+ARG BASE_IMAGE=quay.io/snugmo/cote:latest-base
+
+LABEL org.opencontainers.image.title="cote-goose" \
+      org.opencontainers.image.description="cote dev workspace with the goose coding agent CLI (TUI, recipes, subagents, and a remote ACP server for editors)" \
+      org.opencontainers.image.authors="Joakim Nohlgård" \
+      org.opencontainers.image.vendor="Snugmo" \
+      org.opencontainers.image.licenses="AGPL-3.0" \
+      org.opencontainers.image.url="https://github.com/snugmo/cote" \
+      org.opencontainers.image.documentation="https://github.com/snugmo/cote" \
+      org.opencontainers.image.source="https://github.com/snugmo/cote.git" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}" \
+      org.opencontainers.image.base.name="${BASE_IMAGE}" \
+      io.openshift.tags="dev,workspace,goose,agent"
