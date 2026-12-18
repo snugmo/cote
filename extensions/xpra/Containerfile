@@ -60,8 +60,7 @@ USER user
 # lets sessions and their sockets persist across `exec` shells.
 ENV XDG_RUNTIME_DIR=/tmp/xdg-runtime-1000
 
-# VERSION/REVISION/CREATED are passed by the Publish workflow via
-# --build-arg.
+# VERSION/REVISION/CREATED are passed by the Publish workflow.
 ARG VERSION=latest
 ARG REVISION=unknown
 ARG CREATED=

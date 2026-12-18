@@ -28,8 +28,7 @@ COPY --chown=user:user models.json settings.json /home/user/.pi/agent/
 # hadolint ignore=DL3066
 USER user
 
-# VERSION/REVISION/CREATED are passed by the Publish workflow via
-# --build-arg.
+# VERSION/REVISION/CREATED are passed by the Publish workflow.
 ARG VERSION=latest
 ARG REVISION=unknown
 ARG CREATED=

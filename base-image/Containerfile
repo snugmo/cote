@@ -29,9 +29,7 @@ ARG SIMPLEX_CHAT_VERSION=7.1.7
 ARG NONO_VERSION=0.83.0
 ARG SYFT_VERSION=1.57.2
 ARG GRYPE_VERSION=0.122.1
-# buzz-acp was deleted from block/buzz upstream (PR #10347) and was never on
-# crates.io; the supported headless surface is the buzz-cli binary, built from
-# a pinned commit. No release exists to track, so the pin is the commit SHA.
+# No release exists to track, so the pin is a commit SHA (see the rust stage).
 ARG BUZZ_CLI_REV=a4f78b5056330fb97883df6591cac2cc6e2c1dc3
 
 FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
@@ -111,11 +109,9 @@ RUN dnf install --setopt=install_weak_deps=false --nodocs --setopt=tsflags=nodoc
     # Same /run and /tmp wipe as above: this transaction recreates /run/dnf.
     && { rm -rf /run/* /run/.[!.]* /tmp/* /tmp/.[!.]* || true; }
 
-# Java env
 ENV JAVA_HOME=/usr/lib/jvm/java-25-temurin-jdk \
     JAVA21_HOME=/usr/lib/jvm/java-21-temurin-jdk
 
-# Copy cosign binary from upstream image
 COPY --from=cosign-bin /ko-app/cosign /usr/local/bin/cosign
 
 # =============================================================================
@@ -171,7 +167,7 @@ RUN "${FNM_DIR}/fnm" install "${NODE_VERSION}" && \
     "${FNM_DIR}/fnm" default "${NODE_VERSION}"
 
 # LSP servers and JS tooling intentionally track latest npm releases;
-# separate RUNs keep the stable fnm layers cached while the npm layer churns
+# separate RUNs keep the stable fnm layers cached while the npm layer churns.
 # hadolint ignore=DL3016,DL3059
 RUN bash -c 'source <("${FNM_DIR}/fnm" env --shell bash) && \
     npm install -g \
@@ -255,13 +251,9 @@ RUN rustup-init -y --profile=default --default-toolchain stable && \
     cargo install cargo-binstall && \
     rm -rf /opt/cargo/registry /opt/cargo/git
 
-# buzz-cli (the `buzz` binary, agent-first CLI for a Buzz relay). Installed
-# from a pinned commit, not crates.io: buzz-cli is not published there, and
-# the crate version is the workspace's 0.1.0, so the commit SHA is the only
-# meaningful pin. No checksum verification is available for a cargo git
-# install. The upstream `buzz-acp` harness these replaced was deleted in
-# block/buzz PR #10347 and never shipped prebuilt; buzz-cli is its supported
-# successor for agents running outside Buzz Desktop.
+# buzz-cli is not published to crates.io, and the crate version is the
+# workspace's 0.1.0, so the commit SHA is the only meaningful pin; cargo git
+# installs offer no checksum verification.
 ARG BUZZ_CLI_REV
 RUN cargo install --locked --git https://github.com/block/buzz \
         --rev "${BUZZ_CLI_REV}" buzz-cli && \
@@ -815,7 +807,6 @@ RUN mkdir -p /root/.local/share/forgejo-cli && \
     lola completions bash > /etc/bash_completion.d/lola 2>/dev/null || true && \
     /opt/fnm/fnm completions --shell bash > /etc/bash_completion.d/fnm 2>/dev/null || true && \
     uv generate-shell-completion bash > /etc/bash_completion.d/uv 2>/dev/null || true && \
-    # Fish completions
     for tool in cosign fj kubectl-cnpg buildah herdr nono syft grype; do \
       $tool completion fish > "/usr/share/fish/vendor_completions.d/${tool}.fish" 2>/dev/null || true; \
     done && \
@@ -824,7 +815,6 @@ RUN mkdir -p /root/.local/share/forgejo-cli && \
     lola completions fish > /usr/share/fish/vendor_completions.d/lola.fish 2>/dev/null || true && \
     /opt/fnm/fnm completions --shell fish > /usr/share/fish/vendor_completions.d/fnm.fish 2>/dev/null || true && \
     uv generate-shell-completion fish > /usr/share/fish/vendor_completions.d/uv.fish 2>/dev/null || true && \
-    # Zsh completions
     for tool in cosign fj kubectl-cnpg buildah herdr nono syft grype; do \
       $tool completion zsh > "/usr/share/zsh/site-functions/_$tool" 2>/dev/null || true; \
     done && \
@@ -835,19 +825,16 @@ RUN mkdir -p /root/.local/share/forgejo-cli && \
     uv generate-shell-completion zsh > /usr/share/zsh/site-functions/_uv 2>/dev/null || true && \
     rm -rf /root/.local/share/forgejo-cli
 
-# Go env
 ARG GO_VERSION
 ENV GO_VERSION=${GO_VERSION} \
     GOPATH=/go \
     GOROOT=/opt/go \
     PATH=/go/bin:/opt/go/bin:$PATH
 
-# Rust env
 ENV RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/opt/cargo \
     PATH=/opt/cargo/bin:$PATH
 
-# Node.js (fnm) env
 ARG FNM_VERSION
 ARG NODE_VERSION
 ENV FNM_DIR=/opt/fnm \
@@ -860,7 +847,7 @@ RUN useradd -m -u 1000 -U -s /bin/bash user && \
     mkdir -p /projects /home/user/.local /home/user/.config /home/user/.ssh && \
     chown -R user:user /home/user /projects
 
-# Fixes for allowing rootless buildah and podman inside the container
+# Rootless buildah/podman inside the container need subuid/subgid ranges.
 RUN sed -i -e '/^user:/d' /etc/subuid /etc/subgid && \
     usermod --add-subuids 2000-65000 --add-subgids 2000-65000 user
 ENV _BUILDAH_STARTED_IN_USERNS="" BUILDAH_ISOLATION=chroot

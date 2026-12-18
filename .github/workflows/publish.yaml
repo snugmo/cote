@@ -1,15 +1,8 @@
 name: Publish
 
 # Build and publish the cote images (base + extensions, tag-suffixed) to
-# quay.io as multi-arch manifests. Each arch builds natively; a final job
-# merges the per-arch tags with buildx imagetools. Rationale: AGENTS.md.
-#
-# Every action is pinned to a commit SHA (the tag it came from is kept in
-# a trailing comment): a mutable tag on a third-party repo is a
-# supply-chain hole, and the SHAs make each release auditable down to the
-# exact action code that ran. Re-pinning is a deliberate, reviewed change.
-# The checkouts use persist-credentials: false — no job pushes to the git
-# remote, so the GITHUB_TOKEN never sits in .git/config.
+# quay.io as multi-arch manifests. Rationale and integrity model:
+# AGENTS.md → CI Publishing, docs/supply-chain.md.
 
 on:
   push:
@@ -44,8 +37,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          # No job pushes to the git remote, so the GITHUB_TOKEN never
-          # needs to sit in .git/config inside the workspace.
           persist-credentials: false
       - id: resolve
         env:
@@ -99,8 +90,7 @@ jobs:
           file: ./base-image/Containerfile
           platforms: linux/${{ matrix.arch }}
           push: true
-          # Attestations are emitted explicitly in merge-base (against the
-          # pushed digests, resolved there from the per-arch tags), not by
+          # Attestations are emitted explicitly in the merge jobs, not by
           # build-push-action: a build-time attestation manifest would
           # complicate the imagetools merge.
           provenance: false
@@ -118,10 +108,8 @@ jobs:
     needs: [meta, build-base]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    # Signing and attestation need an OIDC token (Sigstore cert mint +
-    # actions/attest) and write access to the registry (signatures and
-    # registry-pushed attestations are OCI artifacts in the image repo).
-    # Attestations also persist to GitHub's attestation store.
+    # OIDC token for Sigstore + actions/attest; registry write access for
+    # the pushed signatures and attestations.
     permissions:
       contents: read
       id-token: write
@@ -151,18 +139,17 @@ jobs:
             "${latest[@]}" \
             "${image}:${version}-base-amd64" \
             "${image}:${version}-base-arm64"
-          # Resolve the merged list digest from the registry tag (not the
-          # create step's stdout, which is progress output). This is the
-          # digest the release tag and latest-base point at.
+          # The create step's stdout is progress output, so resolve the
+          # merged list digest from the registry tag.
           digest="$(docker buildx imagetools inspect "${image}:${version}-base" | awk '/^Digest:/{print $2}')"
           if [ -z "$digest" ] || [ "$digest" = "null" ]; then
             echo "::error::could not resolve the merged digest for ${image}:${version}-base"
             exit 1
           fi
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
-      # Resolve each per-arch child digest from its published tag, so the
-      # per-arch SBOM and provenance attestations bind to the exact child
-      # manifests the list was built from.
+      # The per-arch SBOM and provenance attestations bind to the exact
+      # child manifests the list was built from, so resolve their digests
+      # from the published tags.
       - name: Resolve per-arch digests
         id: arches
         if: ${{ needs.meta.outputs.is-release == 'true' }}
@@ -177,29 +164,22 @@ jobs:
             fi
             echo "digest_${arch}=${d}" >> "$GITHUB_OUTPUT"
           done
-      # The release-only signing/attestation block. Gated on is-release so
-      # a workflow_dispatch dev build never touches a release-grade
-      # provenance record or signature.
+      # Gated on is-release: a workflow_dispatch dev build must never
+      # touch a release-grade provenance record or signature.
       - name: Install cosign
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
-      # syft runs directly (not via anchore/sbom-action) so the SBOM is
-      # generated with .github/syft.yaml: the action hardcodes syft's
-      # defaults, which record every RPM-owned file (~44k files, ~20 MB)
-      # and blow past the 16 MiB cap actions/attest enforces on SBOM
-      # predicates. The config keeps only package-location files (the
-      # raw-downloaded binaries), ~8 MB, every binary still hashed.
-      # The syft version is pinned here and must stay in sync with
-      # ARG SYFT_VERSION in base-image/Containerfile.
-      # The syft config is written inline because these jobs do not check
-      # out the repo, so .github/syft.yaml is not on disk. Keep the inline
-      # copy in sync with that file (the source of truth).
+      # syft runs directly (not via anchore/sbom-action, whose hardcoded
+      # defaults blow past the 16 MiB SBOM-predicate cap); the config is
+      # written inline because these jobs do not check out the repo.
+      # Rationale and sync requirements: .github/syft.yaml.
       - name: Install syft
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
           set -euo pipefail
+          # Keep in sync with ARG SYFT_VERSION in base-image/Containerfile.
           ver=1.57.2
           curl -fsSL "https://github.com/anchore/syft/releases/download/v${ver}/syft_${ver}_linux_amd64.tar.gz" -o syft.tar.gz
           echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
@@ -279,10 +259,9 @@ jobs:
           sbom-path: ${{ github.workspace }}/cote-base-arm64.cdx.json
           push-to-registry: true
           create-storage-record: false
-      # Sigstore keyless signature on the merged list. --recursive signs
-      # the list digest AND each per-arch child, so a per-arch cosign
-      # verify (resolving to a child digest) matches as well as the
-      # umbrella verify against the release tag.
+      # --recursive signs the list digest AND each per-arch child, so a
+      # per-arch cosign verify matches as well as the umbrella verify
+      # against the release tag.
       - name: Sign the image (Sigstore keyless)
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
@@ -422,15 +401,12 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
-      # Same rationale as merge-base: syft runs directly with the inline
-      # config (kept in sync with .github/syft.yaml, the source of truth)
-      # so the SBOM stays under the 16 MiB SBOM-predicate cap. The syft
-      # version is pinned here and must stay in sync with ARG SYFT_VERSION
-      # in base-image/Containerfile.
+      # Same as merge-base's Install syft (see there).
       - name: Install syft
         if: ${{ needs.meta.outputs.is-release == 'true' }}
         run: |
           set -euo pipefail
+          # Keep in sync with ARG SYFT_VERSION in base-image/Containerfile.
           ver=1.57.2
           curl -fsSL "https://github.com/anchore/syft/releases/download/v${ver}/syft_${ver}_linux_amd64.tar.gz" -o syft.tar.gz
           echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  syft.tar.gz" | sha256sum -c -
@@ -521,9 +497,8 @@ jobs:
       # Pull the published images to verify their signatures/attestations.
       contents: read
     env:
-      # The job env cannot reference the workflow-level env context, so
-      # read the registry coordinates from the repo variables directly
-      # (the same source the workflow env uses).
+      # Job env cannot reference the workflow-level env context, so the
+      # registry coordinates come from the repo variables directly.
       IMAGE: ${{ vars.REGISTRY_SERVER }}/${{ vars.REGISTRY_NAMESPACE }}/cote
       # The keyless identity every signature/attestation in this release
       # carries: this workflow, run by this repo at the pushed tag, under
@@ -554,8 +529,6 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
-      # The SHA is cosign-installer v4.1.4: pin the signing/verification
-      # tool the same way the publish jobs pin the signing tool.
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
@@ -572,7 +545,7 @@ jobs:
             ref="${IMAGE}:${version}-${suffix}"
           fi
           # Re-resolve from the registry tag, not from the merge job's
-          # output: this verifies what is ACTUALLY published now.
+          # output: this verifies what is actually published now.
           digest="$(docker buildx imagetools inspect "$ref" | awk '/^Digest:/{print $2}')"
           if [ -z "$digest" ] || [ "$digest" = "null" ]; then
             echo "::error::could not resolve $ref"
@@ -593,10 +566,9 @@ jobs:
       - name: Verify the image signature (cosign, keyless)
         run: |
           set -euo pipefail
-          # cosign v3 has no `verify --recursive` (sign kept it, verify
-          # dropped it). Verify the list digest, then each per-platform
-          # child digest — the same coverage --recursive gave — using the
-          # children the digest-resolution step already resolved.
+          # cosign v3 has no `verify --recursive`: verify the list digest,
+          # then each per-platform child digest, using the children the
+          # digest-resolution step already resolved.
           verify() {
             cosign verify \
               --certificate-identity "$CERT_IDENTITY" \
@@ -611,11 +583,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # gh attestation verifies the attestation's signature against
-          # the repo and the signer workflow, and checks the predicate
-          # type. It reads the attestation from GitHub's attestation
-          # store (the canonical path; push-to-registry also stored it
-          # next to the image). Provenance was attested for the list.
+          # Reads the attestation from GitHub's attestation store (the
+          # canonical path; push-to-registry also stored it next to the
+          # image). Provenance was attested for the list.
           gh attestation verify "oci://${{ steps.digest.outputs.ref }}" \
             --repo "${{ github.repository }}" \
             --signer-workflow "${{ github.repository }}/.github/workflows/publish.yaml" \
@@ -625,9 +595,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # The CycloneDX SBOM predicate type actions/attest emits is
-          # https://cyclonedx.org/bom. The SBOM attestations bind to each
-          # per-arch child digest, so verify each child.
+          # The SBOM attestations bind to each per-arch child digest, so
+          # verify each child.
           for child in "${{ steps.digest.outputs.child_amd64 }}" "${{ steps.digest.outputs.child_arm64 }}"; do
             echo "verifying SBOM attestation: $child"
             gh attestation verify "oci://${child}" \

@@ -12,9 +12,8 @@ USER root
 
 # The release assets carry a sigstore bundle, but its certificate comes from a
 # workflow on refs/heads/main, so the identity cannot be pinned to a release
-# tag the way the base image pins crush — the digests are instead hardcoded
-# below, taken from the release's SHA256SUMS.
-# PiG 0.9.5 tracks Pi 1.9.0.
+# tag — the digests are instead hardcoded below, taken from the release's
+# SHA256SUMS.
 ARG PIG_VERSION=0.9.5
 ARG TARGETARCH
 ARG PIG_SHA256_amd64=0529a6ddf72a20d13c813df8cdfcafb66640238c3bf22d1c479cf0f302a975fd
@@ -58,8 +57,6 @@ RUN set -eu; \
     pig --version && \
     pig-acp --version
 
-# PiG resolves its config through XDG (~/.config/pig/agent); it never reads
-# or writes ~/.pi.
 RUN mkdir -p /home/user/.config/pig/agent && \
     chown -R user:user /home/user/.config/pig
 
@@ -68,8 +65,7 @@ COPY --chown=user:user models.json settings.json /home/user/.config/pig/agent/
 # hadolint ignore=DL3066
 USER user
 
-# VERSION/REVISION/CREATED are passed by the Publish workflow via
-# --build-arg.
+# VERSION/REVISION/CREATED are passed by the Publish workflow.
 ARG VERSION=latest
 ARG REVISION=unknown
 ARG CREATED=
