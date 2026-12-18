@@ -39,6 +39,7 @@ It provides the shell, tools, and context your agents need to work.
 | **[syft](https://github.com/anchore/syft)**                        | 1.57.2          | GitHub release (checksums.txt)                            |
 | **[grype](https://github.com/anchore/grype)**                      | 0.122.1         | GitHub release (checksums.txt)                            |
 | **[Lola](https://docs.getlola.dev)**                               | latest          | PyPI (`lola-ai`)                                          |
+| **[buzz CLI](https://github.com/block/buzz)**                      | pinned commit   | GitHub (`cargo install --git`, not on crates.io)          |
 
 **LSP servers**:
 

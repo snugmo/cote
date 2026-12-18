@@ -29,6 +29,10 @@ ARG SIMPLEX_CHAT_VERSION=7.1.7
 ARG NONO_VERSION=0.83.0
 ARG SYFT_VERSION=1.57.2
 ARG GRYPE_VERSION=0.122.1
+# buzz-acp was deleted from block/buzz upstream (PR #10347) and was never on
+# crates.io; the supported headless surface is the buzz-cli binary, built from
+# a pinned commit. No release exists to track, so the pin is the commit SHA.
+ARG BUZZ_CLI_REV=a4f78b5056330fb97883df6591cac2cc6e2c1dc3
 
 FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
 
@@ -249,6 +253,18 @@ ENV RUSTUP_HOME=/opt/rustup \
 RUN rustup-init -y --profile=default --default-toolchain stable && \
     rustup component add rust-analyzer && \
     cargo install cargo-binstall && \
+    rm -rf /opt/cargo/registry /opt/cargo/git
+
+# buzz-cli (the `buzz` binary, agent-first CLI for a Buzz relay). Installed
+# from a pinned commit, not crates.io: buzz-cli is not published there, and
+# the crate version is the workspace's 0.1.0, so the commit SHA is the only
+# meaningful pin. No checksum verification is available for a cargo git
+# install. The upstream `buzz-acp` harness these replaced was deleted in
+# block/buzz PR #10347 and never shipped prebuilt; buzz-cli is its supported
+# successor for agents running outside Buzz Desktop.
+ARG BUZZ_CLI_REV
+RUN cargo install --locked --git https://github.com/block/buzz \
+        --rev "${BUZZ_CLI_REV}" buzz-cli && \
     rm -rf /opt/cargo/registry /opt/cargo/git
 
 FROM scratch AS rust-artifacts
