@@ -10,7 +10,7 @@ FROM ${BASE_IMAGE}
 # hadolint ignore=DL3066
 USER root
 
-ARG PI_VERSION=1.9.0
+ARG PI_VERSION=1.10.0
 
 # --ignore-scripts is upstream's recommendation: pi needs no dependency
 # lifecycle scripts, and npm verifies the tarball (sha512) against the
