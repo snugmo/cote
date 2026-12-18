@@ -27,7 +27,7 @@ ARG SHFMT_VERSION=3.15.0
 ARG KUBECONFORM_VERSION=0.8.0
 ARG SIMPLEX_CHAT_VERSION=7.1.7
 ARG NONO_VERSION=0.84.0
-ARG SYFT_VERSION=1.57.2
+ARG SYFT_VERSION=1.58.0
 ARG GRYPE_VERSION=0.122.1
 # No release exists to track, so the pin is a commit SHA (see the rust stage).
 ARG BUZZ_CLI_REV=a4f78b5056330fb97883df6591cac2cc6e2c1dc3
@@ -646,13 +646,13 @@ RUN tar -xzf /download/nono.tar.gz -C /usr/local/bin nono && \
 FROM scratch AS syft-download-amd64
 ARG TARGETARCH
 ARG SYFT_VERSION
-ADD --checksum=sha256:ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b \
+ADD --checksum=sha256:8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8 \
     https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz /download/syft.tar.gz
 
 FROM scratch AS syft-download-arm64
 ARG TARGETARCH
 ARG SYFT_VERSION
-ADD --checksum=sha256:8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6 \
+ADD --checksum=sha256:3d9c44f7ce58599d3bd81461dfec1db79d0df5590485376831b079896448b1e2 \
     https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_arm64.tar.gz /download/syft.tar.gz
 
 # hadolint ignore=DL3006
