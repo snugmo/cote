@@ -1,6 +1,7 @@
 # Generic DevWorkspaces workspace definition. IDEs are added as separate
 # components, not baked into the base image — see the placeholder below.
-# Usage: ./base-image/build.sh push, then kubectl apply -f devfile.yaml
+# Usage: kubectl apply -f devfile.yaml (image defaults to the published
+# quay.io/snugmo/cote:latest-base)
 
 schemaVersion: 2.2.0
 

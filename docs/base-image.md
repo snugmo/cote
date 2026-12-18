@@ -24,6 +24,22 @@ The final stage assembles everything from the `# EXTRAS` block: each tool contri
 - Subuid/subgid ranges (2000–65000) are configured on the `user` account to enable **rootless buildah/podman inside the container**.
 - All binary downloads are verified as far as possible: where upstreams publish SHA-256s, the download itself is an `ADD --checksum=sha256:…` in the Containerfile; otherwise cosign signatures or SLSA provenance — not all upstreams provide cryptographic signatures.
 
+## Local builds
+
+Publishing happens exclusively through the `Publish` workflow (next section). For iterating on the Containerfile, build locally with podman or buildah (both rootless, no Docker daemon):
+
+```bash
+# Base image (the Containerfile expects the repo root as build context)
+podman build -f base-image/Containerfile -t cote-base .
+
+# An extension — build the base first (or point --build-arg BASE_IMAGE at a
+# published base tag)
+podman build -f extensions/goose/Containerfile -t cote-goose \
+    --build-arg BASE_IMAGE=cote-base extensions/goose
+```
+
+The `# syntax=docker/dockerfile:1` line is a BuildKit directive that podman/buildah ignore; the Containerfiles must stay parseable by both (see *CI publishing* below).
+
 ## CI publishing (quay.io)
 
 The `Publish` workflow (`.github/workflows/publish.yaml`) is the source of truth for publishing images. On a `vX.Y.Z` tag push (or a manual workflow_dispatch run) it builds the base image and all four extension images for `linux/amd64` and `linux/arm64` and publishes them to the single `quay.io/snugmo/cote` image repo as multi-arch manifests, extensions distinguished by a tag suffix (`-pi`, `-pi-in-go`, `-goose`, `-xpra`).
@@ -35,7 +51,7 @@ The `Publish` workflow (`.github/workflows/publish.yaml`) is the source of truth
 - Every action is pinned to a commit SHA (tag in a trailing comment) and the checkouts use `persist-credentials: false`; re-pinning is a deliberate, reviewed change. See [supply-chain.md](supply-chain.md) for the full integrity model.
 - `docker/build-push-action` runs with `provenance: false` / `sbom: false` — attestations are **not** emitted by the builder. They are generated explicitly in the merge jobs against the pushed digests, so no build-time attestation manifest interferes with the `imagetools create` merge (the merge copies existing manifests into a new index; attestations attach to digests afterward and do not affect it).
 - **Release supply-chain integrity (SLSA Build L2)** — on a tag push, each merge job signs and attests the published manifests: Sigstore keyless `cosign sign --recursive` on the merged manifest list (covering the list and each per-arch child), `actions/attest` SLSA build-provenance for the list and each per-arch digest, and a CycloneDX SBOM (syft) attested per per-arch digest — all stored in GitHub's attestation store and pushed to the registry. A `verify` job then re-resolves what was published and checks every signature/attestation against the pinned workflow identity, failing the release on any mismatch. Dev builds (`workflow_dispatch`) publish unsigned/unattested. Full model, action pins, and consumer verify commands: [supply-chain.md](supply-chain.md).
-- All four Containerfiles lead with `# syntax=docker/dockerfile:1`, which tells BuildKit to pull the latest stable Dockerfile frontend instead of its bundled default — the minimum frontend version that supports `COPY --link` is 1.4, and the major-only tag keeps us on the current stable without manual bumps. buildah (local `build.sh`) ignores the directive and uses its own parser, so the same file must stay buildable by **both** — keep it free of tool-specific syntax. `COPY --link` is the one flag both parsers accept: undocumented in the Dockerfile reference, in BuildKit it performs a data copy rather than a snapshot merge (moby/buildkit#7375, fine at release-build frequency), and in buildah support landed after v1.32 (buildah#5096).
+- All five Containerfiles lead with `# syntax=docker/dockerfile:1`, which tells BuildKit to pull the latest stable Dockerfile frontend instead of its bundled default — the minimum frontend version that supports `COPY --link` is 1.4, and the major-only tag keeps us on the current stable without manual bumps. podman/buildah ignore the directive and use their own parser, so the same file must stay buildable by **both** — keep it free of tool-specific syntax. `COPY --link` is the one flag both parsers accept: undocumented in the Dockerfile reference, in BuildKit it performs a data copy rather than a snapshot merge (moby/buildkit#7375, fine at release-build frequency), and in buildah support landed after v1.32 (buildah#5096).
 
 ## Devfiles
 

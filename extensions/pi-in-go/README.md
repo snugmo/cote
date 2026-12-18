@@ -11,21 +11,13 @@ The image bakes in the **example** LLM provider (a keyless OpenAI-compatible gat
 ## Build
 
 ```bash
-# Build locally
-./extensions/pi-in-go/build.sh
-
-# Build and push
-./extensions/pi-in-go/build.sh push <registry>
+# Build locally (base image built or pulled first)
+podman build -f base-image/Containerfile -t cote-base .
+podman build -f extensions/pi-in-go/Containerfile -t cote-pi-in-go \
+    --build-arg BASE_IMAGE=cote-base extensions/pi-in-go
 ```
 
-### Environment Variables
-
-| Variable         | Default                  | Description          |
-| ---------------- | ------------------------ | -------------------- |
-| `DEV_REGISTRY`   | `quay.io/snugmo`          | Target registry      |
-| `DEV_IMAGE_NAME` | `cote-pi-in-go` | Image name           |
-| `DEV_VERSION`    | git tag                  | Image tag            |
-| `DEV_BASE_IMAGE` | auto                     | Base image reference |
+Publishing is exclusively via the `Publish` workflow — see [docs/extensions.md](../../docs/extensions.md) → *Build & publish*.
 
 ## Usage in Devfile
 

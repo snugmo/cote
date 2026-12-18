@@ -907,8 +907,8 @@ EOT
 ENTRYPOINT ["/usr/local/bin/cote-entrypoint"]
 
 # OCI well-known image labels (image-spec annotations.md). VERSION/REVISION/
-# CREATED are passed by build.sh via --build-arg; the defaults keep ad-hoc
-# `buildah build -f` invocations valid.
+# CREATED are passed by the Publish workflow via --build-arg; the defaults
+# keep ad-hoc local builds valid.
 ARG VERSION=latest
 ARG REVISION=unknown
 ARG CREATED=

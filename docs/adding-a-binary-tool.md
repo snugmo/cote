@@ -82,4 +82,4 @@ tar -xzf tool.tar.gz -C /usr/local/bin <bin>
 
 The markdown tables in [AGENTS.md](../AGENTS.md) and [README.md](../README.md) are **column-aligned** (pipes at fixed column positions). Match the alignment of existing rows when inserting one.
 
-Then rebuild (`./base-image/build.sh`), check with `hadolint base-image/Containerfile`, and commit; the `.devfile.yaml` tag bump and release tagging happen later, in [updating-tool-versions.md](updating-tool-versions.md) → *Post-Bump Housekeeping*.
+Then rebuild locally (`podman build -f base-image/Containerfile -t cote-base .`, see [base-image.md](base-image.md) → *Local builds*), check with `hadolint base-image/Containerfile`, and commit; the `.devfile.yaml` tag bump and release tagging happen later, in [updating-tool-versions.md](updating-tool-versions.md) → *Post-Bump Housekeeping*.

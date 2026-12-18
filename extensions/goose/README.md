@@ -9,21 +9,13 @@ Installed from the official GitHub release tarball (`goose-<arch>-unknown-linux-
 ## Build
 
 ```bash
-# Build locally
-./extensions/goose/build.sh
-
-# Build and push
-./extensions/goose/build.sh push <registry>
+# Build locally (base image built or pulled first)
+podman build -f base-image/Containerfile -t cote-base .
+podman build -f extensions/goose/Containerfile -t cote-goose \
+    --build-arg BASE_IMAGE=cote-base extensions/goose
 ```
 
-### Environment Variables
-
-| Variable         | Default                | Description          |
-| ---------------- | ---------------------- | -------------------- |
-| `DEV_REGISTRY`   | `quay.io/snugmo`        | Target registry      |
-| `DEV_IMAGE_NAME` | `cote-goose`     | Image name           |
-| `DEV_VERSION`    | git tag                | Image tag            |
-| `DEV_BASE_IMAGE` | auto                   | Base image reference |
+Publishing is exclusively via the `Publish` workflow — see [docs/extensions.md](../../docs/extensions.md) → *Build & publish*.
 
 ## Usage in Devfile
 

@@ -68,7 +68,8 @@ COPY --chown=user:user models.json settings.json /home/user/.config/pig/agent/
 # hadolint ignore=DL3066
 USER user
 
-# VERSION/REVISION/CREATED are passed by build.sh via --build-arg.
+# VERSION/REVISION/CREATED are passed by the Publish workflow via
+# --build-arg.
 ARG VERSION=latest
 ARG REVISION=unknown
 ARG CREATED=

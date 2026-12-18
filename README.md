@@ -104,8 +104,8 @@ Build the base image and run it either in Kubernetes via DevWorkspaces Operator 
 The recommended way to run these images in Kubernetes:
 
 ```bash
-# Build and push the base image
-./base-image/build.sh push
+# Pull the published base image (or build it locally — see docs/base-image.md)
+podman pull quay.io/snugmo/cote:latest-base
 
 # Apply a workspace
 kubectl apply -f devfiles/devfile.yaml
