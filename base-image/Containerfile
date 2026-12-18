@@ -32,7 +32,7 @@ ARG GRYPE_VERSION=0.122.1
 # No release exists to track, so the pin is a commit SHA (see the rust stage).
 ARG BUZZ_CLI_REV=a4f78b5056330fb97883df6591cac2cc6e2c1dc3
 
-FROM ghcr.io/sigstore/cosign/cosign:v3.1.6 AS cosign-bin
+FROM ghcr.io/sigstore/cosign/cosign:v3.1.7 AS cosign-bin
 
 # =============================================================================
 # DOWNLOADER — curl-only base for download-based install stages
