@@ -21,13 +21,13 @@ The reference implementation is [`../flue`](https://github.com/snugmo/flue)
 **SLSA Build L2** with Sigstore keyless signing, `actions/attest`
 provenance, per-artifact SBOMs, and a post-release `verify` job. cote
 adopts the same model, adapted to a multi-image, multi-repo-name
-publish flow (four manifests under one quay repo, tag-suffixed) and a
+publish flow (five manifests under one quay repo, tag-suffixed) and a
 dnf-based image (no byte-reproducibility, so L3 is out of reach and not
 the target).
 
 ## Target state
 
-For each published manifest (base + pi + pi-in-go + xpra), on a release
+For each published manifest (base + pi + pi-in-go + goose + xpra), on a release
 (tag push):
 
 1. **SLSA build provenance** — one attestation per per-arch digest plus

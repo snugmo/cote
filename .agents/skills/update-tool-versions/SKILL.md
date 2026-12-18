@@ -39,27 +39,32 @@ Reference Docs* apply.
 ## Procedure
 
 1. List the current pins in `base-image/Containerfile` (`grep -n 'ARG .*_VERSION\|^FROM .*@sha256'`)
-   and in each `extensions/*/Containerfile` (`PI_VERSION`, `PIG_VERSION`).
+   and in each `extensions/*/Containerfile` (`PI_VERSION`, `PIG_VERSION`,
+   `GOOSE_VERSION`).
 2. Build a todo list with one item per pinned tool, then check them one at a
    time per the docs table. For Pi the npm registry is the source of truth
    for what gets installed; cross-check the GitHub release tag too. PiG
    installs from the GitHub release tarball, not npm, so its tag is the
-   source of truth (npm has lagged a release behind).
+   source of truth (npm has lagged a release behind). Goose likewise
+   installs from the GitHub release tarball, and its release publishes no
+   checksums — recompute `GOOSE_SHA256_amd64` / `GOOSE_SHA256_arm64` from
+   the downloaded tarballs on every bump.
 3. For each tool with a newer release:
    - Edit the global `ARG <TOOL>_VERSION` line.
    - If the tool pins per-arch SHA-256 hashes (see docs *Hash Recomputation on
      Bumps*: hash-file case vs download-and-sha256sum case), update both values:
      the `--checksum=sha256:…` lines in `base-image/Containerfile`, or
-     `PIG_SHA256_amd64` / `PIG_SHA256_arm64` for the PiG extension. For
+     `PIG_SHA256_amd64` / `PIG_SHA256_arm64` for the PiG extension or
+     `GOOSE_SHA256_amd64` / `GOOSE_SHA256_arm64` for the goose extension. For
      digest-pinned images (cosign, curlimages/curl, oven/bun) update the
      `FROM … @sha256:…` reference.
    - Commit that one tool. Message:
      `📦 chore(<scope>): update <tool> from <old> to <new>` where `<scope>` is
-     `base-image` or the extension name (`pi`, `pi-in-go`), with the required
+     `base-image` or the extension name (`pi`, `pi-in-go`, `goose`), with the required
      `Assisted-by: <agent>:<model>` trailer.
 4. After all tools, if any base-image tool changed, in one commit:
-   - Sync the `## Toolchain` table in `README.md` and the Toolchain bullet in
-     `AGENTS.md` to match the Containerfile.
+   - Sync the `## Toolchain` table in `README.md` and the `Toolchain includes`
+     bullet in `docs/base-image.md` to match the Containerfile.
    - Bump the base-image tag in `.devfile.yaml` (and the AGENTS.md
      *Self-hosting Devfile* mention) to the next release tag.
 5. Stop there. Report per tool: changed / already current, the new version,

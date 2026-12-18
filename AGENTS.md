@@ -88,7 +88,7 @@ Full detail, build/publish, and credential notes: see [docs/extensions.md](docs/
 4. **Devfile schema version**: The schema version (`2.2.0`) must match what your DevWorkspaces Operator supports. Check with `kubectl get devworkspace -o yaml` to see the operator's schema.
 5. **Memory limits**: LSP servers (especially rust-analyzer and TypeScript) are memory-intensive. The default `2Gi` limit on the tools container is a minimum — increase for Rust-heavy projects.
 6. **Two devfiles, two purposes**: `devfiles/devfile.yaml` is the reusable template for end users. `.devfile.yaml` is for developing this repo itself. Don't confuse them.
-7. **Extension credentials**: the agent extensions (Pi, PiG) each need credentials configured or a keyless default — see [docs/extensions.md](docs/extensions.md) → *Credentials / gotchas*.
+7. **Extension credentials**: the agent extensions each need credentials configured or a keyless default — Pi and PiG bake in a keyless `example` provider; goose bakes in no provider at all (configure via env/Secret) — see [docs/extensions.md](docs/extensions.md) → *Credentials / gotchas*.
 
 ## Adding New Components
 
@@ -105,4 +105,4 @@ This file holds only the context useful for *any* work in this repo. The detaile
 - **[docs/adding-a-binary-tool.md](docs/adding-a-binary-tool.md)** — adding a new binary or language tool to the base image.
 - **[docs/updating-tool-versions.md](docs/updating-tool-versions.md)** — bumping a pinned tool to a newer release: lookup commands, hash recompute, the release flow.
 - **`.agents/skills/update-tool-versions/SKILL.md`** — the agent skill wrapping that playbook for version-bump sessions (one tool at a time, minimal-output lookups, one commit per tool, no push).
-- **[docs/extensions.md](docs/extensions.md)** — working on an extension image (Pi, PiG, Xpra) or its credentials.
+- **[docs/extensions.md](docs/extensions.md)** — working on an extension image (Pi, PiG, Goose, Xpra) or its credentials.

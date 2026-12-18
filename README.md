@@ -40,6 +40,7 @@ It provides the shell, tools, and context your agents need to work.
 | **[grype](https://github.com/anchore/grype)**                      | 0.122.1         | GitHub release (checksums.txt)                            |
 | **[Lola](https://docs.getlola.dev)**                               | latest          | PyPI (`lola-ai`)                                          |
 | **[buzz CLI](https://github.com/block/buzz)**                      | pinned commit   | GitHub (`cargo install --git`, not on crates.io)          |
+| **[ast-grep](https://github.com/ast-grep/ast-grep)**                | 0.51.4          | GitHub release (checksums.txt)                            |
 
 **LSP servers**:
 
@@ -93,6 +94,7 @@ Optional add-on images built on the base:
 
 - **[Pi agent](extensions/pi/)** — Terminal coding agent (official `@earendil-works/pi-coding-agent` npm package) with interactive, print, RPC, and SDK modes.
 - **[PiG (Pi in Go) agent](extensions/pi-in-go/)** — Terminal coding agent in Go (installed as native binaries from the official GitHub release, not npm), a faithful port of Pi as a single native binary, with interactive, print, RPC, and Go SDK modes.
+- **[Goose agent](extensions/goose/)** — The [goose](https://goose-docs.ai) coding agent CLI from the official GitHub release: inspector TUI, CLI with recipes/extensions/subagents, and a remote ACP server (`goose serve`) that goose Desktop and ACP-speaking editors attach to.
 - **[Xpra remote X11 desktop](extensions/xpra/)** — Xpra server + X11 (headless Xdummy/Xvfb, openbox, xterm) and the xpra-html5 browser client; serve a headless desktop from any browser or a native xpra client via the `xpra-desktop` launcher.
 
 ## Usage
