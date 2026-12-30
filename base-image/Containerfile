@@ -30,7 +30,7 @@ ARG NONO_VERSION=0.84.0
 ARG SYFT_VERSION=1.58.0
 ARG GRYPE_VERSION=0.124.0
 # No release exists to track, so the pin is a commit SHA (see the rust stage).
-ARG BUZZ_CLI_REV=68eef03c16741e4581936273b1f2a553b7c5461e
+ARG BUZZ_CLI_REV=623168240caa1c8a0543376614c053a43ba1f496
 
 FROM ghcr.io/sigstore/cosign/cosign:v3.1.7 AS cosign-bin
 
