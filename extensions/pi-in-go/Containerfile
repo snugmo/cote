@@ -14,12 +14,12 @@ USER root
 # workflow on refs/heads/main, so the identity cannot be pinned to a release
 # tag — the digests are instead hardcoded below, taken from the release's
 # SHA256SUMS.
-ARG PIG_VERSION=0.9.5
+ARG PIG_VERSION=0.9.6
 ARG TARGETARCH
-ARG PIG_SHA256_amd64=0529a6ddf72a20d13c813df8cdfcafb66640238c3bf22d1c479cf0f302a975fd
-ARG PIG_SHA256_arm64=f251ed1bdc5f3a0fa58319379383e3843a78c07112b02f5a0224be758058ccc6
-ARG PIG_ACP_SHA256_amd64=0e2b2c9ef7456b4e1f2d996fe2a7fc95f319548996fa1aaf6937b55ff9e7b3c3
-ARG PIG_ACP_SHA256_arm64=0dbf600810bc35d0f79fb162247c6359d32d5761eedbea4fc559072d00f85bf2
+ARG PIG_SHA256_amd64=1f94b8cba88cba51cb620e077482bc95d82583877d52d1236f20112a0eb38a42
+ARG PIG_SHA256_arm64=3d1acf89a35c7f67af0f7fcc6dfee78c04d58e9bfb7d543a26232bbc5d13195a
+ARG PIG_ACP_SHA256_amd64=8ab48947b57688888aaabff424ecf583c6b8fb1b34ede7799cf1f4dc272b774c
+ARG PIG_ACP_SHA256_arm64=b4a8df6f6d797e84d08b8169d47b0936846081be9f9754441232c7ed9782a4d2
 
 # The two archives are laid out differently (the pig one nests its payload,
 # the pig-acp one is flat), so the nested payload is moved as a directory;
