@@ -12,9 +12,9 @@ FROM ${BASE_IMAGE}
 USER root
 
 # The xpra-html5 client is not published on PyPI; pin a commit (the
-# upstream v22.1 release tag) for reproducible builds.
-ARG HTML5_CLIENT_VERSION=22.1
-ARG HTML5_CLIENT_COMMIT=80fa872a953d3d6f116564030a9effa29b2d9691
+# upstream v22.2 release tag) for reproducible builds.
+ARG HTML5_CLIENT_VERSION=22.2
+ARG HTML5_CLIENT_COMMIT=1bb74934f4ab7ea5ce79f15d72f1191b9159b0a1
 
 # Xpra server + X11 dependencies (Fedora packages): Xvfb for headless
 # sessions, fonts, openbox + xterm for the desktop, kitty as a richer
